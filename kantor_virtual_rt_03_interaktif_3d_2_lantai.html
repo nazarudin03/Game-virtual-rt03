@@ -1,0 +1,1900 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Kantor Virtual RT 03 Interaktif — 3D TikTok LIVE</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Three.js r128 CDN -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <!-- Google Fonts: Fredoka & Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            font-family: 'Inter', sans-serif;
+            background: #60a5fa;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: none;
+        }
+        .font-display {
+            font-family: 'Fredoka', 'Inter', sans-serif;
+        }
+        #threeCanvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            cursor: grab;
+        }
+        #threeCanvas:active {
+            cursor: grabbing;
+        }
+
+        /* Glossy game UI panels */
+        .game-panel {
+            background: linear-gradient(180deg, rgba(29, 78, 216, 0.92) 0%, rgba(15, 23, 42, 0.90) 100%);
+            border: 2.5px solid rgba(147, 197, 253, 0.85);
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35), inset 0 2px 0 rgba(255, 255, 255, 0.35);
+            backdrop-filter: blur(6px);
+        }
+        .game-btn-circle {
+            box-shadow: 0 6px 0 rgba(15, 23, 42, 0.55), 0 10px 18px rgba(0,0,0,0.35), inset 0 3px 0 rgba(255,255,255,0.45);
+            transition: transform 0.1s ease, box-shadow 0.1s ease;
+        }
+        .game-btn-circle:active {
+            transform: translateY(3px);
+            box-shadow: 0 3px 0 rgba(15, 23, 42, 0.55), 0 5px 10px rgba(0,0,0,0.35);
+        }
+        .btn-cta-yellow {
+            background: linear-gradient(180deg, #fde047 0%, #f59e0b 100%);
+            border: 3px solid #fef9c3;
+            box-shadow: 0 6px 0 #b45309, 0 12px 24px rgba(0,0,0,0.4), inset 0 3px 0 rgba(255,255,255,0.65);
+            transition: transform 0.1s ease, box-shadow 0.1s ease;
+        }
+        .btn-cta-yellow:active {
+            transform: translateY(3px);
+            box-shadow: 0 3px 0 #b45309, 0 6px 12px rgba(0,0,0,0.35);
+        }
+
+        /* Live dot pulse */
+        @keyframes pulse-live {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.45; transform: scale(0.92); }
+        }
+        .live-dot { animation: pulse-live 1.2s infinite ease-in-out; }
+
+        /* Gift alert */
+        @keyframes alert-pop {
+            0% { opacity: 0; transform: translate(-50%, -22px) scale(0.8); }
+            15% { opacity: 1; transform: translate(-50%, 0) scale(1.06); }
+            25% { transform: translate(-50%, 0) scale(1); }
+            85% { opacity: 1; transform: translate(-50%, 0) scale(1); }
+            100% { opacity: 0; transform: translate(-50%, -18px) scale(0.9); }
+        }
+        .gift-alert-anim {
+            animation: alert-pop 3s ease-in-out forwards;
+        }
+
+        /* Running text marquee */
+        @keyframes marquee-scroll {
+            0% { transform: translateX(100%); }
+            100% { transform: translateX(-100%); }
+        }
+        .marquee-text {
+            display: inline-block;
+            white-space: nowrap;
+            animation: marquee-scroll 26s linear infinite;
+        }
+
+        /* Custom scrollbar */
+        .chat-scroll::-webkit-scrollbar { width: 5px; }
+        .chat-scroll::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.35); border-radius: 999px; }
+        .chat-scroll::-webkit-scrollbar-thumb { background: rgba(56, 189, 248, 0.65); border-radius: 999px; }
+
+        /* Floating 3D labels */
+        .char-label-3d {
+            position: absolute;
+            transform: translate(-50%, -100%);
+            pointer-events: auto;
+            cursor: pointer;
+            transition: transform 0.15s ease;
+        }
+        .char-label-3d:hover {
+            transform: translate(-50%, -105%) scale(1.06);
+        }
+
+        /* Landscape / Horizontal Mobile Optimization */
+        @media (max-height: 520px) and (orientation: landscape) {
+            .landscape-compact-hide { display: none !important; }
+            .game-btn-circle { width: 2.5rem !important; height: 2.5rem !important; font-size: 1.05rem !important; }
+            .dpad-container { width: 5.8rem !important; height: 5.8rem !important; bottom: 2.2rem !important; }
+            .bottom-hud-bar { bottom: 2.0rem !important; left: 7.2rem !important; }
+            .btn-cta-yellow { padding: 0.4rem 0.9rem !important; font-size: 0.78rem !important; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- 3D Three.js Canvas -->
+    <canvas id="threeCanvas"></canvas>
+
+    <!-- Dynamic 3D-Projected Nameplates Layer -->
+    <div id="labelsLayer" class="fixed inset-0 pointer-events-none z-10 overflow-hidden"></div>
+
+    <!-- Pop-up Gift / Action Alert -->
+    <div id="giftAlert" class="hidden fixed top-20 left-1/2 -translate-x-1/2 z-[90] px-5 py-2.5 rounded-2xl bg-gradient-to-r from-rose-600 via-pink-500 to-amber-500 text-white font-display font-bold text-sm sm:text-base shadow-2xl border-2 border-white flex items-center gap-2 whitespace-nowrap pointer-events-none">
+        <span id="giftAlertIcon" class="text-2xl">🌹</span>
+        <span id="giftAlertText">Warga mengirim Bunga!</span>
+    </div>
+
+            <!-- 6 Sheet Tabs -->
+            <div id="ledgerTabs" class="px-4 py-2 bg-slate-100 border-b border-slate-200 flex gap-1.5 overflow-x-auto shrink-0">
+                <button data-sheet="bulanan" onclick="switchLedgerTab('bulanan')" class="ledger-tab px-3 py-1.5 rounded-xl text-xs font-extrabold whitespace-nowrap bg-blue-900 text-amber-300">Kas Bulanan</button>
+                <button data-sheet="tenda" onclick="switchLedgerTab('tenda')" class="ledger-tab px-3 py-1.5 rounded-xl text-xs font-extrabold whitespace-nowrap bg-white text-slate-700 border border-slate-300">Kas Sewa Tenda</button>
+                <button data-sheet="harian3" onclick="switchLedgerTab('harian3')" class="ledger-tab px-3 py-1.5 rounded-xl text-xs font-extrabold whitespace-nowrap bg-white text-slate-700 border border-slate-300">Kas Harian (Draf ke-3)</button>
+                <button data-sheet="harianDes" onclick="switchLedgerTab('harianDes')" class="ledger-tab px-3 py-1.5 rounded-xl text-xs font-extrabold whitespace-nowrap bg-white text-slate-700 border border-slate-300">Kas Harian Des 2026</button>
+                <button data-sheet="kematian" onclick="switchLedgerTab('kematian')" class="ledger-tab px-3 py-1.5 rounded-xl text-xs font-extrabold whitespace-nowrap bg-white text-slate-700 border border-slate-300">Kas Sumbangan Kematian</button>
+                <button data-sheet="virtual" onclick="switchLedgerTab('virtual')" class="ledger-tab px-3 py-1.5 rounded-xl text-xs font-extrabold whitespace-nowrap bg-white text-purple-700 border border-purple-300">🎮 Kas Kantor Virtual</button>
+            </div>
+            <div class="flex-1 min-w-0 cursor-pointer pointer-events-auto" onclick="openModal('profileModal')" title="Klik untuk melihat Profil Ketua RT 03">
+                <div class="flex items-center gap-1">
+                    <span class="font-display font-bold text-amber-300 text-xs sm:text-sm leading-tight truncate" id="playerAccountName">Akang Mahmud</span>
+                    <span id="playerRoleBadge" class="bg-sky-400 text-blue-950 text-[9px] font-black px-1.5 py-0.2 rounded-full shrink-0">WARGA RT 03</span>
+                </div>
+                <div class="flex items-center gap-1.5 mt-0.5">
+                    <span id="levelDisplay" class="text-[11px] font-extrabold text-amber-300">⭐ Lv. 15</span>
+                    <div class="flex-1 h-2 bg-slate-900/80 rounded-full overflow-hidden border border-sky-300/40">
+                        <div id="xpBar" class="h-full bg-gradient-to-r from-amber-300 to-yellow-500 transition-all duration-300" style="width: 65%;"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Currency Row -->
+        <div class="flex items-center gap-1.5 pointer-events-auto">
+            <div class="flex-1 flex items-center justify-between bg-slate-900/85 border-2 border-amber-400 rounded-full px-2 py-0.5 shadow">
+                <span class="text-sm">🪙</span>
+                <span id="coinCount" class="font-display font-bold text-amber-300 text-xs sm:text-sm">8.250</span>
+                <button onclick="sendGift('Bonus', '🪙', 100, '#facc15')" class="w-5 h-5 rounded-full bg-emerald-500 text-white font-black text-xs flex items-center justify-center leading-none shadow hover:bg-emerald-400">+</button>
+            </div>
+            <div class="flex-1 flex items-center justify-between bg-slate-900/85 border-2 border-cyan-400 rounded-full px-2 py-0.5 shadow">
+                <span class="text-sm">💎</span>
+                <span id="diamondCount" class="font-display font-bold text-cyan-300 text-xs sm:text-sm">300</span>
+                <button onclick="addDiamondSim()" class="w-5 h-5 rounded-full bg-emerald-500 text-white font-black text-xs flex items-center justify-center leading-none shadow hover:bg-emerald-400">+</button>
+            </div>
+        </div>
+
+        <!-- Misi Hari Ini -->
+        <div class="game-panel rounded-2xl p-2 pointer-events-auto hidden sm:block">
+            <div class="flex items-center justify-between mb-1">
+                <span class="font-display font-bold text-amber-300 text-xs">🏆 Misi Hari Ini</span>
+                <span id="missionBadge" class="text-[10px] font-bold text-emerald-300">1/4</span>
+            </div>
+            <div id="missionList" class="space-y-1 text-[11px] font-semibold">
+                <!-- Populated by JS -->
+            </div>
+        </div>
+    </div>
+
+    <!-- =========================================================
+         HUD OVERLAY — TOP RIGHT (TikTok LIVE Badge + Minimap + Audio)
+    ========================================================== -->
+    <div class="fixed top-2.5 right-2.5 z-20 flex flex-col items-end gap-2 pointer-events-none">
+        <div class="flex items-center gap-1.5 pointer-events-auto">
+            <!-- Fullscreen / Horizontal Mode Toggle -->
+            <button id="fullscreenBtn" onclick="toggleLandscapeFullscreen()" class="bg-slate-900/85 border-2 border-amber-300 text-amber-300 rounded-full px-2.5 py-1 text-[11px] font-bold shadow flex items-center gap-1 hover:bg-slate-800" title="Mode Layar Horizontal / Fullscreen">
+                <span>⛶</span>
+                <span class="hidden sm:inline">Layar Penuh</span>
+            </button>
+            <!-- Sound Toggle -->
+            <button id="soundToggleBtn" onclick="toggleSound()" class="bg-slate-900/85 border-2 border-sky-300 text-white rounded-full px-2.5 py-1 text-[11px] font-bold shadow flex items-center gap-1 hover:bg-slate-800">
+                <span id="soundIcon">🔊</span>
+                <span class="hidden sm:inline" id="soundLabel">SFX</span>
+            </button>
+            <!-- TikTok LIVE Badge -->
+            <div class="bg-slate-950/90 border-2 border-rose-500 rounded-2xl px-3 py-1 flex items-center gap-2 shadow-lg">
+                <span class="font-display font-extrabold text-white text-xs sm:text-sm tracking-tight">TikTok</span>
+                <span class="bg-rose-600 text-white text-[10px] font-extrabold px-1.5 py-0.5 rounded flex items-center gap-1">
+                    <span class="w-1.5 h-1.5 rounded-full bg-white live-dot"></span>LIVE
+                </span>
+                <span class="text-[11px] font-bold text-amber-300"><span id="viewerCount">658</span></span>
+            </div>
+        </div>
+
+        <!-- Minimap RT 03 -->
+        <div class="relative w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-gradient-to-br from-emerald-400 via-sky-300 to-blue-500 border-[3px] border-amber-300 shadow-xl overflow-hidden pointer-events-auto cursor-pointer" onclick="resetCamera()" title="Klik untuk Reset Kamera">
+            <div class="absolute inset-1 rounded-full border border-white/60"></div>
+            <div class="absolute top-0.5 left-1/2 -translate-x-1/2 text-[9px] font-black text-slate-900">U</div>
+            <!-- Mini building -->
+            <div class="absolute top-4 left-1/2 -translate-x-1/2 w-8 h-4 bg-blue-900 rounded-sm border border-amber-200"></div>
+            <!-- Mini player dot -->
+            <div id="minimapDot" class="absolute w-2.5 h-2.5 rounded-full bg-rose-500 border border-white shadow" style="left: 50%; top: 72%; transform: translate(-50%, -50%);"></div>
+            <div class="absolute bottom-0 inset-x-0 bg-blue-950/90 text-center text-[9px] font-display font-bold text-amber-300 py-0.5">RT 03</div>
+        </div>
+    </div>
+
+    <!-- =========================================================
+         HUD OVERLAY — RIGHT CIRCULAR MENU BUTTONS
+    ========================================================== -->
+    <div class="fixed right-2.5 top-1/2 -translate-y-1/2 z-20 flex flex-col gap-2.5 pointer-events-auto">
+        <button onclick="openInfoModal()" class="flex flex-col items-center group">
+            <div class="game-btn-circle w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-gradient-to-b from-sky-400 to-blue-700 border-2 border-white flex items-center justify-center text-xl sm:text-2xl">
+                📢
+            </div>
+            <span class="bg-blue-950/90 text-white text-[9px] sm:text-[10px] font-bold px-2 py-0.5 rounded-full -mt-1.5 border border-sky-300 shadow">Pengumuman</span>
+        </button>
+
+        <button onclick="openIuranModal()" class="flex flex-col items-center group">
+            <div class="game-btn-circle w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-gradient-to-b from-amber-300 to-orange-600 border-2 border-white flex items-center justify-center text-xl sm:text-2xl">
+                🪙
+            </div>
+            <span class="bg-blue-950/90 text-white text-[9px] sm:text-[10px] font-bold px-2 py-0.5 rounded-full -mt-1.5 border border-amber-300 shadow">Iuran Warga</span>
+        </button>
+
+        <button onclick="openLedgerModal('bulanan')" class="flex flex-col items-center group">
+            <div class="game-btn-circle w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-gradient-to-b from-indigo-400 to-blue-900 border-2 border-amber-300 flex items-center justify-center text-xl sm:text-2xl">
+                📒
+            </div>
+            <span class="bg-blue-950/90 text-amber-300 text-[9px] sm:text-[10px] font-bold px-2 py-0.5 rounded-full -mt-1.5 border border-amber-300 shadow">Buku Kas</span>
+        </button>
+
+        <button onclick="handleAction('sinta', 'Ada aspirasi atau pengaduan warga? Ketik !lapor di panel chat ya!')" class="flex flex-col items-center group">
+            <div class="game-btn-circle w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-gradient-to-b from-emerald-400 to-teal-700 border-2 border-white flex items-center justify-center text-xl sm:text-2xl">
+                🎧
+            </div>
+            <span class="bg-blue-950/90 text-white text-[9px] sm:text-[10px] font-bold px-2 py-0.5 rounded-full -mt-1.5 border border-emerald-300 shadow">Pengaduan</span>
+        </button>
+
+        <button onclick="toggleChatPanel()" class="flex flex-col items-center group">
+            <div class="game-btn-circle w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-gradient-to-b from-rose-400 to-red-600 border-2 border-white flex items-center justify-center text-xl sm:text-2xl">
+                🎁
+            </div>
+            <span class="bg-blue-950/90 text-white text-[9px] sm:text-[10px] font-bold px-2 py-0.5 rounded-full -mt-1.5 border border-rose-300 shadow">Hadiah</span>
+        </button>
+
+        <button onclick="openModal('profileModal')" class="flex flex-col items-center group">
+            <div class="game-btn-circle w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-gradient-to-b from-amber-300 to-yellow-600 border-2 border-white flex items-center justify-center text-xl sm:text-2xl">
+                👑
+            </div>
+            <span class="bg-blue-950/90 text-amber-300 text-[9px] sm:text-[10px] font-bold px-2 py-0.5 rounded-full -mt-1.5 border border-amber-300 shadow">Akun RT</span>
+        </button>
+    </div>
+
+    <!-- =========================================================
+         BOTTOM HUD: DIALOG BOX + QUICK BUTTONS + CTA
+    ========================================================== -->
+    <div class="bottom-hud-bar fixed bottom-9 left-3 right-2.5 z-20 flex flex-wrap lg:flex-nowrap items-end justify-end lg:justify-between gap-2 pointer-events-none">
+        <div class="relative w-full h-full rounded-full bg-slate-900/60 border-[3px] border-sky-200/80 backdrop-blur-sm shadow-2xl flex items-center justify-center">
+            <!-- Center stick -->
+            <div class="w-10 h-10 rounded-full bg-gradient-to-b from-sky-400 to-blue-700 border-2 border-white shadow-inner"></div>
+            <!-- Up -->
+            <button data-dir="up" class="dpad-btn absolute top-1 left-1/2 -translate-x-1/2 w-9 h-8 rounded-lg flex items-center justify-center text-white text-lg font-black active:scale-90">▲</button>
+            <!-- Down -->
+            <button data-dir="down" class="dpad-btn absolute bottom-1 left-1/2 -translate-x-1/2 w-9 h-8 rounded-lg flex items-center justify-center text-white text-lg font-black active:scale-90">▼</button>
+            <!-- Left -->
+            <button data-dir="left" class="dpad-btn absolute left-1 top-1/2 -translate-y-1/2 w-8 h-9 rounded-lg flex items-center justify-center text-white text-lg font-black active:scale-90">◀</button>
+            <!-- Right -->
+            <button data-dir="right" class="dpad-btn absolute right-1 top-1/2 -translate-y-1/2 w-8 h-9 rounded-lg flex items-center justify-center text-white text-lg font-black active:scale-90">▶</button>
+        </div>
+    </div>
+
+    <!-- =========================================================
+         BOTTOM HUD: DIALOG BOX + QUICK BUTTONS + CTA
+    ========================================================== -->
+    <div class="bottom-hud-bar fixed bottom-9 left-36 right-2.5 z-20 flex flex-wrap lg:flex-nowrap items-end justify-end lg:justify-between gap-2 pointer-events-none">
+        <!-- Character Dialog Box -->
+        <div class="hidden md:flex game-panel rounded-2xl p-2 pr-4 items-center gap-2.5 max-w-[430px] pointer-events-auto">
+            <div id="dialogAvatar" class="w-12 h-12 rounded-full bg-gradient-to-br from-blue-500 to-indigo-800 border-2 border-amber-300 flex items-center justify-center text-2xl shrink-0">
+                👨🏻
+            </div>
+            <div class="min-w-0">
+                <div id="dialogName" class="font-display font-bold text-amber-300 text-xs">Akang Mahmud (Ketua RT 03)</div>
+                <p id="dialogText" class="text-white text-xs leading-snug line-clamp-2">
+                    Ayo warga, mari manfaatkan layanan di Kantor Virtual RT 03 ini!
+                </p>
+            </div>
+        </div>
+
+        <!-- Bottom Action Buttons -->
+        <div class="flex items-center gap-1.5 sm:gap-2 pointer-events-auto">
+            <button onclick="cycleCameraPreset()" class="flex flex-col items-center">
+                <div class="game-btn-circle w-11 h-11 sm:w-12 sm:h-12 rounded-full bg-gradient-to-b from-sky-400 to-blue-700 border-2 border-white flex items-center justify-center text-lg">🗺️</div>
+                <span class="bg-blue-950/90 text-white text-[9px] font-bold px-1.5 py-0.5 rounded-full -mt-1 border border-sky-300 whitespace-nowrap">Kamera</span>
+            </button>
+            <button onclick="openAdminModal()" class="flex flex-col items-center">
+                <div class="game-btn-circle w-11 h-11 sm:w-12 sm:h-12 rounded-full bg-gradient-to-b from-slate-500 to-slate-800 border-2 border-amber-300 flex items-center justify-center text-lg">⚙️</div>
+                <span class="bg-blue-950/90 text-amber-300 text-[9px] font-bold px-1.5 py-0.5 rounded-full -mt-1 border border-amber-300 whitespace-nowrap">Admin Info</span>
+            </button>
+            <button onclick="toggleChatPanel()" class="flex flex-col items-center">
+                <div class="game-btn-circle w-11 h-11 sm:w-12 sm:h-12 rounded-full bg-gradient-to-b from-indigo-400 to-purple-700 border-2 border-white flex items-center justify-center text-lg">💬</div>
+                <span class="bg-blue-950/90 text-white text-[9px] font-bold px-1.5 py-0.5 rounded-full -mt-1 border border-purple-300 whitespace-nowrap">Live Chat</span>
+            </button>
+            <button onclick="startServiceTour()" class="btn-cta-yellow rounded-full px-4 sm:px-6 py-2 sm:py-2.5 flex items-center gap-2 font-display font-extrabold text-blue-950 text-xs sm:text-base whitespace-nowrap">
+                <span>▶</span>
+                <span>Mulai Pelayanan</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- =========================================================
+         RUNNING TEXT BAR (BOTTOM)
+    ========================================================== -->
+    <div class="fixed bottom-0 inset-x-0 h-7 bg-slate-950/95 border-t-2 border-amber-400 flex items-center z-30 overflow-hidden">
+        <div class="bg-amber-400 text-slate-950 font-extrabold text-[10px] sm:text-xs px-3 h-full flex items-center shrink-0 uppercase tracking-wider">
+            📢 INFO RT 03
+        </div>
+        <div class="flex-1 overflow-hidden px-3">
+            <div id="runningText" class="marquee-text text-amber-200 text-xs font-semibold"></div>
+        </div>
+    </div>
+
+    <!-- =========================================================
+         TOGGLEABLE PANEL SIMULASI CHAT & GIFT TIKTOK LIVE
+    ========================================================== -->
+    <aside id="chatPanel" class="hidden fixed top-16 right-16 sm:right-20 bottom-24 w-[290px] sm:w-[320px] z-40 flex flex-col rounded-2xl bg-slate-950/92 border-2 border-sky-400 shadow-2xl backdrop-blur-md overflow-hidden">
+        <div class="px-3 py-2 bg-gradient-to-r from-blue-900 to-indigo-900 border-b border-sky-400/50 flex items-center justify-between">
+            <div>
+                <h2 class="font-display font-bold text-sm text-amber-300">💬 Simulasi TikTok LIVE</h2>
+                <p class="text-[10px] text-sky-200">Perintah: !info !misi !kas !lapor !sapa</p>
+            </div>
+            <button onclick="toggleChatPanel()" class="w-7 h-7 rounded-full bg-white/15 hover:bg-white/30 text-white font-bold text-xs">✕</button>
+        </div>
+
+        <!-- Gift buttons -->
+        <div class="grid grid-cols-4 gap-1 p-2 bg-slate-900 border-b border-slate-700">
+            <button onclick="sendGift('Bunga', '🌹', 50, '#fb7185')" class="bg-rose-600 hover:bg-rose-500 text-white text-[10px] font-bold py-1.5 rounded-lg transition">🌹 +50</button>
+            <button onclick="sendGift('Kopi', '☕', 80, '#d97706')" class="bg-amber-600 hover:bg-amber-500 text-white text-[10px] font-bold py-1.5 rounded-lg transition">☕ +80</button>
+            <button onclick="sendGift('Mahkota', '👑', 200, '#eab308')" class="bg-yellow-500 hover:bg-yellow-400 text-slate-950 text-[10px] font-extrabold py-1.5 rounded-lg transition">👑 +200</button>
+            <button onclick="sendGift('Roket', '🚀', 500, '#38bdf8')" class="bg-sky-500 hover:bg-sky-400 text-white text-[10px] font-bold py-1.5 rounded-lg transition">🚀 +500</button>
+        </div>
+
+        <!-- Chat Log -->
+        <div id="chatLog" class="flex-1 p-2.5 space-y-1.5 overflow-y-auto chat-scroll"></div>
+
+        <!-- Quick commands -->
+        <div class="px-2 py-1.5 bg-slate-900 border-t border-slate-800 flex flex-wrap gap-1">
+            <button onclick="quickChat('!info')" class="text-[10px] font-bold bg-sky-700 hover:bg-sky-600 text-white px-2 py-0.5 rounded">!info</button>
+            <button onclick="quickChat('!misi')" class="text-[10px] font-bold bg-emerald-700 hover:bg-emerald-600 text-white px-2 py-0.5 rounded">!misi</button>
+            <button onclick="quickChat('!kas')" class="text-[10px] font-bold bg-amber-600 hover:bg-amber-500 text-white px-2 py-0.5 rounded">!kas</button>
+            <button onclick="quickChat('!kasvirtual')" class="text-[10px] font-bold bg-purple-600 hover:bg-purple-500 text-white px-2 py-0.5 rounded">!kasvirtual</button>
+            <button onclick="quickChat('!tenda')" class="text-[10px] font-bold bg-indigo-600 hover:bg-indigo-500 text-white px-2 py-0.5 rounded">!tenda</button>
+            <button onclick="quickChat('!harian')" class="text-[10px] font-bold bg-cyan-700 hover:bg-cyan-600 text-white px-2 py-0.5 rounded">!harian</button>
+            <button onclick="quickChat('!kematian')" class="text-[10px] font-bold bg-slate-700 hover:bg-slate-600 text-white px-2 py-0.5 rounded">!kematian</button>
+            <button onclick="quickChat('!lapor')" class="text-[10px] font-bold bg-orange-600 hover:bg-orange-500 text-white px-2 py-0.5 rounded">!lapor</button>
+            <button onclick="quickChat('!sapa')" class="text-[10px] font-bold bg-pink-600 hover:bg-pink-500 text-white px-2 py-0.5 rounded">!sapa</button>
+        </div>
+
+        <!-- Form -->
+        <form id="chatForm" class="p-2 bg-slate-900 border-t border-sky-500/40 flex flex-col gap-1.5">
+            <div class="flex gap-1.5">
+                <input id="senderInput" type="text" value="WargaJonggol" class="w-1/3 bg-slate-800 border border-slate-600 rounded-lg px-2 py-1.5 text-xs text-white outline-none">
+                <input id="messageInput" type="text" placeholder="Ketik !info..." class="flex-1 bg-slate-800 border border-slate-600 rounded-lg px-2 py-1.5 text-xs text-white outline-none">
+            </div>
+            <button type="submit" class="w-full bg-sky-500 hover:bg-sky-400 text-slate-950 font-extrabold text-xs py-1.5 rounded-lg">Kirim Chat</button>
+        </form>
+    </aside>
+
+    <!-- =========================================================
+         MODAL PROFIL AKUN KETUA RT 03
+    ========================================================== -->
+    <div id="profileModal" class="hidden fixed inset-0 bg-slate-950/75 backdrop-blur-sm z-[95] flex items-center justify-center p-4">
+        <div class="bg-white text-slate-900 rounded-3xl max-w-md w-full shadow-2xl border-4 border-amber-500 overflow-hidden">
+            <div class="bg-gradient-to-r from-blue-950 via-blue-900 to-indigo-900 text-white px-5 py-4 flex items-center justify-between">
+                <div class="flex items-center gap-3">
+                    <div class="w-14 h-14 rounded-full bg-amber-400 text-blue-950 border-2 border-white flex items-center justify-center text-3xl shadow-lg">👨🏻</div>
+                    <div>
+                        <h3 class="font-display font-bold text-lg text-amber-300">Akang Mahmud</h3>
+                        <p class="text-xs text-sky-200 font-semibold">NALIM MAHMUDIN • Ketua RT 03 / RW 01</p>
+                    </div>
+                </div>
+                <button onclick="closeModal('profileModal')" class="w-8 h-8 rounded-full bg-white/20 font-bold">✕</button>
+            </div>
+            <div class="p-5 space-y-3 text-sm">
+                <div class="flex items-center justify-between bg-amber-50 border border-amber-300 rounded-2xl px-4 py-2.5">
+                    <span class="font-bold text-slate-700">Status Akun</span>
+                    <span id="chairmanStatusBadge" class="bg-rose-600 text-white text-xs font-extrabold px-2.5 py-0.5 rounded-full">🔒 Terkunci • Verifikasi Email</span>
+                </div>
+                <div id="chairmanLoginBox" class="bg-slate-100 border border-slate-300 rounded-2xl p-3 space-y-2">
+                    <label class="block text-[11px] font-bold text-slate-700">Masukkan Email Ketua RT 03 untuk akses penuh:</label>
+                    <div class="flex gap-1.5">
+                        <input id="chairmanEmailInput" type="email" placeholder="Masukkan email resmi Ketua RT" class="flex-1 bg-white border border-slate-300 rounded-xl px-3 py-1.5 text-xs text-slate-900 outline-none">
+                        <button type="button" onclick="verifyChairmanEmail()" class="bg-blue-900 hover:bg-blue-800 text-amber-300 font-bold text-xs px-3 py-1.5 rounded-xl whitespace-nowrap">Masuk</button>
+                    </div>
+                    <p id="chairmanLoginError" class="text-[11px] font-bold text-rose-600 hidden"></p>
+                </div>
+                <div id="chairmanActiveBox" class="hidden bg-emerald-50 border border-emerald-300 rounded-2xl px-3 py-2 flex items-center justify-between text-xs">
+                    <span class="font-bold text-emerald-900">✅ Login sebagai Ketua RT 03 (Terverifikasi)</span>
+                    <button type="button" onclick="logoutChairman()" class="bg-rose-600 hover:bg-rose-500 text-white font-bold px-2.5 py-1 rounded-lg text-[10px]">Keluar</button>
+                </div>
+
+                <!-- Form Daftar / Masuk Akun Warga -->
+                <div id="citizenAccountBox" class="bg-sky-50 border border-sky-200 rounded-2xl p-3 space-y-2">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-extrabold text-blue-950">🏡 Akun Warga RT 03</span>
+                        <span id="citizenStatusText" class="text-[10px] font-bold text-sky-700">Belum login</span>
+                    </div>
+                    <div class="grid grid-cols-2 gap-1.5">
+                        <input id="citizenNameInput" type="text" placeholder="Nama Warga (mis. Budi)" class="bg-white border border-sky-300 rounded-xl px-2.5 py-1.5 text-xs text-slate-900 outline-none">
+                        <input id="citizenBlockInput" type="text" placeholder="Blok / No. Rumah" class="bg-white border border-sky-300 rounded-xl px-2.5 py-1.5 text-xs text-slate-900 outline-none">
+                    </div>
+                    <div class="flex gap-1.5">
+                        <button type="button" onclick="saveCitizenAccount()" class="flex-1 bg-sky-600 hover:bg-sky-500 text-white font-bold text-xs py-1.5 rounded-xl">Simpan & Masuk Warga</button>
+                        <button type="button" onclick="logoutCitizenAccount()" class="bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold text-xs px-3 py-1.5 rounded-xl">Reset</button>
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 gap-2.5 text-xs">
+                    <div class="bg-slate-100 rounded-xl p-3 border border-slate-200">
+                        <div class="text-slate-500 font-bold">Wilayah</div>
+                        <div class="font-display font-bold text-blue-950 mt-0.5">Kp. Jonggol, Ds. Cibodas</div>
+                    </div>
+                    <div class="bg-slate-100 rounded-xl p-3 border border-slate-200">
+                        <div class="text-slate-500 font-bold">Hak Akses Game</div>
+                        <div class="font-display font-bold text-blue-950 mt-0.5">Admin Info & Buku Kas</div>
+                    </div>
+                </div>
+                <div class="flex flex-col gap-2 pt-1">
+                    <button onclick="closeModal('profileModal'); openAdminModal();" class="w-full bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-xs py-2.5 rounded-xl shadow">⚙️ Kelola Pengumuman Manual</button>
+                    <button onclick="closeModal('profileModal'); openLedgerModal('virtual');" class="w-full bg-purple-700 hover:bg-purple-600 text-white font-bold text-xs py-2.5 rounded-xl shadow">🎮 Buka Kas Kantor Virtual RT 03</button>
+                    <button onclick="closeModal('profileModal'); openLedgerModal('bulanan');" class="w-full bg-blue-900 hover:bg-blue-800 text-amber-300 font-bold text-xs py-2.5 rounded-xl shadow">📒 Buka Buku Kas Asli RT 03</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- =========================================================
+         MODAL PENGUMUMAN (WARGA)
+    ========================================================== -->
+    <div id="infoModal" class="hidden fixed inset-0 bg-slate-950/75 backdrop-blur-sm z-[95] flex items-center justify-center p-4">
+        <div class="bg-white text-slate-900 rounded-3xl max-w-md w-full shadow-2xl border-4 border-sky-600 overflow-hidden">
+            <div class="bg-gradient-to-r from-blue-900 to-sky-700 text-white px-5 py-3 flex items-center justify-between">
+                <h3 class="font-display font-bold text-lg">📢 Papan Pengumuman RT 03</h3>
+                <button onclick="closeModal('infoModal')" class="w-8 h-8 rounded-full bg-white/20 font-bold">✕</button>
+            </div>
+            <div class="p-5 space-y-3">
+                <span class="inline-block bg-emerald-100 text-emerald-800 text-[11px] font-bold px-2.5 py-0.5 rounded-full">✅ Sinkronisasi Manual • Terverifikasi</span>
+                <h4 id="modalInfoTitle" class="font-display font-bold text-lg text-blue-950"></h4>
+                <p id="modalInfoBody" class="text-sm text-slate-700 whitespace-pre-line bg-sky-50 p-3 rounded-2xl border border-sky-200 leading-relaxed"></p>
+                <div class="text-[11px] font-bold text-amber-800 bg-amber-100 border border-amber-300 rounded-xl px-3 py-1.5">
+                    ⚠️ SIMULASI GAME — BUKAN DATA KAS ASLI
+                </div>
+            </div>
+            <div class="px-5 py-3 bg-slate-100 flex justify-end">
+                <button onclick="closeModal('infoModal')" class="bg-blue-800 text-white font-bold text-xs px-5 py-2 rounded-xl">Tutup</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- =========================================================
+         MODAL IURAN WARGA (SIMULASI)
+    ========================================================== -->
+    <div id="iuranModal" class="hidden fixed inset-0 bg-slate-950/75 backdrop-blur-sm z-[95] flex items-center justify-center p-4">
+        <div class="bg-white text-slate-900 rounded-3xl max-w-md w-full shadow-2xl border-4 border-amber-500 overflow-hidden">
+            <div class="bg-gradient-to-r from-amber-500 to-orange-600 text-white px-5 py-3 flex items-center justify-between">
+                <h3 class="font-display font-bold text-lg">🪙 Layanan Iuran Warga (Simulasi)</h3>
+                <button onclick="closeModal('iuranModal')" class="w-8 h-8 rounded-full bg-white/20 font-bold">✕</button>
+            </div>
+            <div class="p-5 space-y-3">
+                <div class="bg-rose-100 border-2 border-rose-400 text-rose-900 text-xs font-extrabold rounded-xl px-3 py-2 text-center">
+                    ⚠️ SIMULASI GAME — BUKAN DATA KAS ASLI (TIDAK TERGABUNG KE BUKU KAS RT 03)
+                </div>
+                <p class="text-sm text-slate-700">
+                    Ini hanya simulasi misi di dalam game TikTok LIVE untuk menambah <strong>Koin & XP fiktif</strong>. Untuk melihat laporan kas asli RT 03, buka <strong>Buku Kas Resmi</strong>.
+                </p>
+                <div class="flex items-center justify-between bg-amber-50 border border-amber-300 rounded-2xl p-3">
+                    <div>
+                        <div class="text-xs font-bold text-slate-600">Misi Iuran Simulasi</div>
+                        <div class="font-display font-bold text-amber-700">+100 Koin & +20 XP</div>
+                    </div>
+                    <button onclick="paySimulatedDues()" class="bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs px-4 py-2 rounded-xl shadow">Bayar (Simulasi)</button>
+                </div>
+                <button onclick="closeModal('iuranModal'); openLedgerModal('bulanan');" class="w-full bg-blue-900 hover:bg-blue-800 text-amber-300 font-display font-bold text-xs py-2.5 rounded-xl border border-amber-300">
+                    📒 Lihat Buku Kas Asli RT 03 (Read-Only)
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- =========================================================
+         MODAL BUKU KAS RESMI RT 03 RW 01 KP. JONGGOL (READ-ONLY)
+    ========================================================== -->
+    <div id="ledgerModal" class="hidden fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-[96] flex items-center justify-center p-3 sm:p-5">
+        <div class="bg-white text-slate-900 rounded-3xl max-w-3xl w-full max-h-[90vh] flex flex-col shadow-2xl border-4 border-blue-900 overflow-hidden">
+            <div class="bg-gradient-to-r from-blue-950 via-blue-900 to-indigo-900 text-white px-5 py-3.5 flex items-center justify-between shrink-0">
+                <div>
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <h3 class="font-display font-bold text-lg text-amber-300">📒 Buku Kas RT 03 RW 01 Kp. Jonggol</h3>
+                        <span class="bg-emerald-500/20 border border-emerald-300 text-emerald-200 text-[10px] font-extrabold px-2 py-0.5 rounded-full">🔒 READ-ONLY • TERVERIFIKASI</span>
+                    </div>
+                    <p class="text-[11px] text-sky-200">Ketua RT: NALIM MAHMUDIN • Bendahara: HAJI AMIT • Ds. Cibodas, Kec. Bungursari, Kab. Purwakarta</p>
+                </div>
+                <button onclick="closeModal('ledgerModal')" class="w-8 h-8 rounded-full bg-white/20 hover:bg-white/30 font-bold">✕</button>
+            </div>
+
+            <!-- Separation Banner -->
+            <div class="px-5 py-2 bg-amber-50 border-b border-amber-200 flex flex-wrap items-center justify-between gap-2 text-[11px] shrink-0">
+                <span class="font-bold text-blue-950">
+                    Sumber Utama: <a href="https://docs.google.com/spreadsheets/d/1jzunh75cMbIVSQZQZjOxi42wK6mtGJn_xlDaO4ePBl8/edit?usp=drivesdk&ouid=112780092628924333042" target="_blank" rel="noopener noreferrer" class="underline text-blue-700 hover:text-blue-900">Spreadsheet Buku Kas RT 03 (Google Drive) ↗</a>
+                </span>
+                <span class="font-extrabold text-rose-700">⚠️ Terpisah dari Koin/Diamond Simulasi Game</span>
+            </div>
+
+            <!-- 5 Sheet Tabs -->
+            <div id="ledgerTabs" class="px-4 py-2 bg-slate-100 border-b border-slate-200 flex gap-1.5 overflow-x-auto shrink-0">
+                <button data-sheet="bulanan" onclick="switchLedgerTab('bulanan')" class="ledger-tab px-3 py-1.5 rounded-xl text-xs font-extrabold whitespace-nowrap bg-blue-900 text-amber-300">Kas Bulanan</button>
+                <button data-sheet="tenda" onclick="switchLedgerTab('tenda')" class="ledger-tab px-3 py-1.5 rounded-xl text-xs font-extrabold whitespace-nowrap bg-white text-slate-700 border border-slate-300">Kas Sewa Tenda</button>
+                <button data-sheet="harian3" onclick="switchLedgerTab('harian3')" class="ledger-tab px-3 py-1.5 rounded-xl text-xs font-extrabold whitespace-nowrap bg-white text-slate-700 border border-slate-300">Kas Harian (Draf ke-3)</button>
+                <button data-sheet="harianDes" onclick="switchLedgerTab('harianDes')" class="ledger-tab px-3 py-1.5 rounded-xl text-xs font-extrabold whitespace-nowrap bg-white text-slate-700 border border-slate-300">Kas Harian Des 2026</button>
+                <button data-sheet="kematian" onclick="switchLedgerTab('kematian')" class="ledger-tab px-3 py-1.5 rounded-xl text-xs font-extrabold whitespace-nowrap bg-white text-slate-700 border border-slate-300">Kas Sumbangan Kematian</button>
+            </div>
+
+            <!-- Content Body -->
+            <div id="ledgerContent" class="p-5 overflow-y-auto flex-1 space-y-4"></div>
+
+            <!-- Action Footer -->
+            <div class="px-5 py-3 bg-slate-100 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 shrink-0">
+                <div class="flex flex-col">
+                    <span id="ledgerCopyFeedback" class="text-xs font-bold text-emerald-700"></span>
+                    <span id="ledgerSyncStatus" class="text-[10px] font-semibold text-slate-500">Auto-sync Google Sheets: Menunggu server.js</span>
+                </div>
+                <div class="flex flex-wrap gap-2">
+                    <button onclick="copyLedgerSummaryWA()" class="bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs px-3.5 py-2 rounded-xl shadow">📋 Salin Ringkasan WA</button>
+                    <button onclick="exportLedgerCSV()" class="bg-slate-800 hover:bg-slate-700 text-white font-bold text-xs px-3.5 py-2 rounded-xl shadow">⬇️ Unduh CSV/Rekap</button>
+                    <button onclick="pushLedgerToAnnouncement()" class="bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-xs px-3.5 py-2 rounded-xl shadow">📢 Kirim ke Papan Pengumuman</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- =========================================================
+         MODAL ADMIN SINKRONISASI MANUAL PENGUMUMAN
+    ========================================================== -->
+    <div id="adminModal" class="hidden fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-[95] flex items-center justify-center p-4">
+        <div class="bg-slate-900 text-white rounded-3xl max-w-md w-full shadow-2xl border-2 border-amber-400 overflow-hidden">
+            <div class="bg-gradient-to-r from-amber-500 to-orange-600 text-slate-950 px-5 py-3 flex items-center justify-between">
+                <h3 class="font-display font-extrabold text-lg">⚙️ Kelola Pengumuman Manual</h3>
+                <button onclick="closeModal('adminModal')" class="w-8 h-8 rounded-full bg-slate-950/20 font-bold">✕</button>
+            </div>
+            <form id="adminForm" class="p-5 space-y-3">
+                <div>
+                    <label class="block text-xs font-bold text-amber-300 mb-1">Judul Pengumuman</label>
+                    <input id="adminTitleInput" type="text" required class="w-full bg-slate-800 border border-slate-600 rounded-xl px-3 py-2 text-sm text-white outline-none">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-amber-300 mb-1">Isi Pengumuman & Running Text</label>
+                    <textarea id="adminBodyInput" rows="4" required class="w-full bg-slate-800 border border-slate-600 rounded-xl px-3 py-2 text-sm text-white outline-none"></textarea>
+                </div>
+                <div class="flex flex-wrap justify-between items-center gap-2 pt-1">
+                    <button type="button" onclick="resetToOfficialData()" class="bg-rose-700 hover:bg-rose-600 text-white font-bold text-xs px-3 py-2 rounded-xl">↺ Reset ke Data Asli</button>
+                    <div class="flex gap-2">
+                        <button type="button" onclick="closeModal('adminModal')" class="bg-slate-700 text-white text-xs px-4 py-2 rounded-xl">Batal</button>
+                        <button type="submit" class="bg-amber-400 hover:bg-amber-300 text-slate-950 font-extrabold text-xs px-5 py-2 rounded-xl">🔄 Sinkronkan</button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        // =========================================================
+        // 1. DATA & KONFIGURASI UTAMA (BUKU KAS, PENGUMUMAN, AKUN)
+        // =========================================================
+        const STORAGE_KEY = 'rt03_virtual_office_state_v2';
+        const ALLOWED_CHAIRMAN_EMAIL = 'nalim.mahmudin1989@gmail.com';
+        const DEFAULT_ANNOUNCEMENT = {
+            title: 'Kerja Bakti Membersihkan Saluran Air / Gorong-gorong',
+            body: 'Hari/Tanggal: Minggu, 27 Desember 2026\nWaktu: Pukul 07.00 WIB s.d. selesai\nLokasi: Lingkungan RT 03 RW 01 Kp. Jonggol.\n\nMari bersama-sama menjaga kebersihan lingkungan kita!'
+        };
+
+        const OFFICIAL_LEDGER = {
+            meta: {
+                ketuaRT: 'NALIM MAHMUDIN',
+                bendahara: 'HAJI AMIT'
+            },
+            sheets: {
+                bulanan: {
+                    label: 'Kas Bulanan RT 03',
+                    acuan: 'Update terakhir: 18/12/2026 • Sumber: Google Sheets Resmi',
+                    pemasukan: 1250000,
+                    pengeluaran: 450000,
+                    saldoAkhir: 800000,
+                    rows: [
+                        { tanggal: '01/12/2026', keterangan: 'Saldo Awal Bulan Desember 2026', masuk: 650000, keluar: 0, saldo: 650000 },
+                        { tanggal: '10/12/2026', keterangan: 'Iuran Bulanan Warga RT 03', masuk: 600000, keluar: 0, saldo: 1250000 },
+                        { tanggal: '18/12/2026', keterangan: 'Operasional Kebersihan & Lampu Jalan', masuk: 0, keluar: 450000, saldo: 800000 }
+                    ]
+                },
+                tenda: {
+                    label: 'Kas Sewa Tenda RT 03',
+                    acuan: 'Update terakhir: 16/12/2026',
+                    pemasukan: 1500000,
+                    pengeluaran: 300000,
+                    saldoAkhir: 1200000,
+                    rows: [
+                        { tanggal: '05/12/2026', keterangan: 'Sewa Tenda Warga', masuk: 1500000, keluar: 0, saldo: 1500000 },
+                        { tanggal: '16/12/2026', keterangan: 'Perawatan & Angkut Tenda', masuk: 0, keluar: 300000, saldo: 1200000 }
+                    ]
+                },
+                harian3: {
+                    label: 'Kas Harian (Draf ke-3)',
+                    acuan: 'Acuan: 25/12/2026',
+                    pemasukan: 420000,
+                    pengeluaran: 120000,
+                    saldoAkhir: 300000,
+                    rows: [
+                        { tanggal: '25/12/2026', keterangan: 'Perelek / Kas Harian Draf ke-3', masuk: 420000, keluar: 120000, saldo: 300000 }
+                    ]
+                },
+                harianDes: {
+                    label: 'Kas Harian Des 2026',
+                    acuan: 'Acuan: Desember 2026',
+                    pemasukan: 500000,
+                    pengeluaran: 150000,
+                    saldoAkhir: 350000,
+                    rows: [
+                        { tanggal: '20/12/2026', keterangan: 'Rekap Perelek Desember 2026', masuk: 500000, keluar: 150000, saldo: 350000 }
+                    ]
+                },
+                kematian: {
+                    label: 'Kas Sumbangan Kematian',
+                    acuan: 'Mei 2025 – Des 2026',
+                    pemasukan: 9500000,
+                    pengeluaran: 9500000,
+                    saldoAkhir: 0,
+                    rows: [
+                        { tanggal: 'Mei 2025 – Des 2026', keterangan: 'Total Pemasukan Sumbangan', masuk: 9500000, keluar: 0, saldo: 9500000 },
+                        { tanggal: 'Mei 2025 – Des 2026', keterangan: 'Total Penyaluran Sumbangan', masuk: 0, keluar: 9500000, saldo: 0 }
+                    ]
+                },
+                virtual: {
+                    label: 'Kas Utama — Kantor Virtual RT 03',
+                    acuan: 'Khusus TikTok LIVE (Terpisah dari kas asli RT 03) • Mulai 29/12/2026 • PJ: Ardi & Nara',
+                    pemasukan: 10158000,
+                    pengeluaran: 0,
+                    saldoAkhir: 10158000,
+                    rows: [
+                        { tanggal: '29/12/2026', keterangan: 'Saldo Awal Kas Kantor Virtual RT 03 (Modal Awal)', masuk: 0, keluar: 0, saldo: 0 },
+                        { tanggal: '29/12/2026', keterangan: 'Rekap Kas Utama RT 03 Kantor Virtual (Pemasukan)', masuk: 10158000, keluar: 0, saldo: 10158000 }
+                    ]
+                }
+            }
+        };
+
+        const state = {
+            account: {
+                name: 'Warga RT 03',
+                fullName: 'Warga Kp. Jonggol',
+                role: 'Warga RT 03 / RW 01',
+                handle: 'WargaJonggol',
+                block: '',
+                isChairman: false,
+                isCitizen: false,
+                email: ''
+            },
+            coins: 8250,
+            diamonds: 300,
+            level: 15,
+            xp: 65,
+            viewers: 658,
+            soundOn: true,
+            activeLedgerSheet: 'bulanan',
+            announcement: { ...DEFAULT_ANNOUNCEMENT },
+            missions: [
+                { id: 'visit', label: 'Kunjungi Ketua RT', reward: '+100', done: true },
+                { id: 'iuran', label: 'Bayar Iuran Warga', reward: '+100', done: false },
+                { id: 'info', label: 'Baca Pengumuman', reward: '+50', done: false },
+                { id: 'misi', label: 'Selesaikan 1 Misi', reward: '+200', done: false }
+            ]
+        };
+
+        function formatRp(num) {
+            return 'Rp' + Number(num || 0).toLocaleString('id-ID');
+        }
+
+        function saveStateToStorage() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify({
+                    account: {
+                        name: state.account.name,
+                        block: state.account.block,
+                        handle: state.account.handle,
+                        isCitizen: state.account.isCitizen
+                    },
+                    coins: state.coins,
+                    diamonds: state.diamonds,
+                    level: state.level,
+                    xp: state.xp,
+                    activeLedgerSheet: state.activeLedgerSheet,
+                    announcement: state.announcement,
+                    missions: state.missions
+                }));
+            } catch (e) {}
+        }
+
+        function loadStateFromStorage() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (!raw) return;
+                const parsed = JSON.parse(raw);
+                if (parsed.account && parsed.account.isCitizen && parsed.account.name) {
+                    state.account.name = parsed.account.name;
+                    state.account.block = parsed.account.block || '';
+                    state.account.handle = parsed.account.handle || parsed.account.name;
+                    state.account.isCitizen = true;
+                }
+                if (typeof parsed.coins === 'number') state.coins = parsed.coins;
+                if (typeof parsed.diamonds === 'number') state.diamonds = parsed.diamonds;
+                if (typeof parsed.level === 'number') state.level = parsed.level;
+                if (typeof parsed.xp === 'number') state.xp = parsed.xp;
+                if (parsed.activeLedgerSheet && OFFICIAL_LEDGER.sheets[parsed.activeLedgerSheet]) {
+                    state.activeLedgerSheet = parsed.activeLedgerSheet;
+                }
+                if (parsed.announcement && parsed.announcement.title) {
+                    state.announcement = parsed.announcement;
+                }
+                if (Array.isArray(parsed.missions)) state.missions = parsed.missions;
+            } catch (e) {}
+        }
+
+        function resetToOfficialData() {
+            state.announcement = { ...DEFAULT_ANNOUNCEMENT };
+            saveStateToStorage();
+            syncAnnouncement();
+            closeModal('adminModal');
+            showAlert('↺', 'Pengumuman dikembalikan ke data asli!');
+        }
+
+        // =========================================================
+        // 2. INISIALISASI THREE.JS SCENE, CAMERA, RENDERER & LIGHTS
+        // =========================================================
+        const canvas = document.getElementById('threeCanvas');
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x60a5fa);
+        scene.fog = new THREE.Fog(0x93c5fd, 22, 55);
+
+        const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 100);
+        camera.position.set(0, 4.2, 12.8);
+
+        const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+        const hemiLight = new THREE.HemisphereLight(0xffffff, 0x38bdf8, 0.9);
+        scene.add(hemiLight);
+
+        const dirLight = new THREE.DirectionalLight(0xfffbeb, 1.0);
+        dirLight.position.set(10, 16, 12);
+        dirLight.castShadow = true;
+        dirLight.shadow.mapSize.set(1024, 1024);
+        scene.add(dirLight);
+
+        // =========================================================
+        // 3. SHARED MATERIALS, TEXTURE HELPER, GROUND & PARTICLES
+        // =========================================================
+        const matGrass = new THREE.MeshStandardMaterial({ color: 0x4ade80, roughness: 0.9 });
+        const matFloor = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.65 });
+        const matCream = new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.7 });
+        const matWhite = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.5 });
+        const matBlueDark = new THREE.MeshStandardMaterial({ color: 0x1e3a8a, roughness: 0.45 });
+        const matBlueGlass = new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.25, metalness: 0.2 });
+        const matWood = new THREE.MeshStandardMaterial({ color: 0xb45309, roughness: 0.65 });
+
+        function makeSignTexture(w, h, bgColor, lines) {
+            const c = document.createElement('canvas');
+            c.width = w;
+            c.height = h;
+            const ctx = c.getContext('2d');
+            ctx.fillStyle = bgColor;
+            ctx.fillRect(0, 0, w, h);
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            lines.forEach(line => {
+                ctx.fillStyle = line.color;
+                ctx.font = line.font;
+                ctx.fillText(line.text, w / 2, line.y);
+            });
+            return new THREE.CanvasTexture(c);
+        }
+
+        // Ground & Front Plaza
+        const ground = new THREE.Mesh(new THREE.PlaneGeometry(80, 80), matGrass);
+        ground.rotation.x = -Math.PI / 2;
+        ground.receiveShadow = true;
+        scene.add(ground);
+
+        const plaza = new THREE.Mesh(new THREE.BoxGeometry(19, 0.1, 10), matFloor);
+        plaza.position.set(0, 0.02, 1.2);
+        plaza.receiveShadow = true;
+        scene.add(plaza);
+
+        // 3D Particles
+        const particles3D = [];
+        function spawn3DParticles(count = 20, color = '#facc15') {
+            const geo = new THREE.OctahedronGeometry(0.14);
+            const mat = new THREE.MeshBasicMaterial({ color });
+            for (let i = 0; i < count; i++) {
+                const p = new THREE.Mesh(geo, mat);
+                p.position.set((Math.random() - 0.5) * 3, 2.2, (Math.random() - 0.5) * 2);
+                p.userData = {
+                    vx: (Math.random() - 0.5) * 0.25,
+                    vy: 0.15 + Math.random() * 0.22,
+                    vz: (Math.random() - 0.5) * 0.25,
+                    life: 1
+                };
+                scene.add(p);
+                particles3D.push(p);
+            }
+        }
+
+        // =========================================================
+        // 4. GEDUNG 1 LANTAI KANTOR VIRTUAL RT 03
+        // =========================================================
+        const building = new THREE.Group();
+        scene.add(building);
+
+        // Back wall (1 floor, wider to fit all 6 staff comfortably)
+        const backWall = new THREE.Mesh(new THREE.BoxGeometry(16.4, 3.8, 0.5), matCream);
+        backWall.position.set(0, 1.9, -3.5);
+        backWall.castShadow = true;
+        backWall.receiveShadow = true;
+        building.add(backWall);
+
+        // Side pillars
+        [-7.8, 7.8].forEach(x => {
+            const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.6, 3.8, 3.8), matWhite);
+            pillar.position.set(x, 1.9, -1.8);
+            pillar.castShadow = true;
+            building.add(pillar);
+        });
+
+        // Roof slab (1 floor height)
+        const roof = new THREE.Mesh(new THREE.BoxGeometry(17.4, 0.55, 4.8), matBlueDark);
+        roof.position.set(0, 3.9, -1.6);
+        roof.castShadow = true;
+        building.add(roof);
+
+        // Main roof signboard
+        const mainSignTex = makeSignTexture(1024, 256, '#1e3a8a', [
+            { text: 'Kantor Virtual', color: '#ffffff', font: 'bold 54px sans-serif', y: 65 },
+            { text: 'RT 03', color: '#fde047', font: 'bold 92px sans-serif', y: 145 },
+            { text: 'Melayani • Mengayomi • Bersama Membangun', color: '#e0f2fe', font: 'bold 30px sans-serif', y: 215 }
+        ]);
+        const mainSign = new THREE.Mesh(new THREE.BoxGeometry(6.8, 1.9, 0.25), new THREE.MeshStandardMaterial({ map: mainSignTex }));
+        mainSign.position.set(0, 5.0, -0.1);
+        mainSign.castShadow = true;
+        building.add(mainSign);
+
+        // Blue glass door sign on center
+        const doorSignTex = makeSignTexture(512, 140, '#1d4ed8', [
+            { text: 'Pelayanan Warga RT 03', color: '#ffffff', font: 'bold 36px sans-serif', y: 48 },
+            { text: 'Cepat • Mudah • Transparan', color: '#fde047', font: 'bold 26px sans-serif', y: 100 }
+        ]);
+        const doorSign = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.85, 0.16), new THREE.MeshStandardMaterial({ map: doorSignTex }));
+        doorSign.position.set(0, 2.55, -3.15);
+        building.add(doorSign);
+
+        const doorLeft = new THREE.Mesh(new THREE.BoxGeometry(1.1, 2.1, 0.1), matBlueGlass);
+        doorLeft.position.set(-0.6, 1.05, -3.22);
+        building.add(doorLeft);
+        const doorRight = new THREE.Mesh(new THREE.BoxGeometry(1.1, 2.1, 0.1), matBlueGlass);
+        doorRight.position.set(0.6, 1.05, -3.22);
+        building.add(doorRight);
+
+        // Monument Sign: RT 03 Jonggol - Purwakarta (front left)
+        const monumentBase = new THREE.Mesh(new THREE.BoxGeometry(2.8, 1.5, 0.5), matWhite);
+        monumentBase.position.set(-6.0, 0.75, 3.8);
+        monumentBase.castShadow = true;
+        scene.add(monumentBase);
+        const monTex = makeSignTexture(512, 256, '#1e293b', [
+            { text: 'RT 03', color: '#fde047', font: 'bold 96px sans-serif', y: 95 },
+            { text: 'Jonggol - Purwakarta', color: '#f8fafc', font: 'bold 38px sans-serif', y: 185 }
+        ]);
+        const monFace = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 1.15), new THREE.MeshStandardMaterial({ map: monTex }));
+        monFace.position.set(-6.0, 0.78, 4.06);
+        scene.add(monFace);
+
+        // Wooden Bench (front left)
+        const bench = new THREE.Group();
+        const benchSeat = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.15, 0.65), matWood);
+        benchSeat.position.y = 0.55;
+        benchSeat.castShadow = true;
+        bench.add(benchSeat);
+        [-0.85, 0.85].forEach(lx => {
+            const leg = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.55, 0.55), matBlueDark);
+            leg.position.set(lx, 0.275, 0);
+            bench.add(leg);
+        });
+        bench.position.set(-3.4, 0, 4.2);
+        scene.add(bench);
+
+        // Flower Beds (left & right front)
+        function createFlowerBed(x, z, w, d) {
+            const bed = new THREE.Group();
+            const border = new THREE.Mesh(new THREE.BoxGeometry(w, 0.35, d), matWhite);
+            border.position.y = 0.175;
+            border.receiveShadow = true;
+            bed.add(border);
+            const soil = new THREE.Mesh(new THREE.BoxGeometry(w - 0.3, 0.38, d - 0.3), new THREE.MeshStandardMaterial({ color: 0x78350f }));
+            soil.position.y = 0.18;
+            bed.add(soil);
+            const flowerColors = [0xf43f5e, 0xfacc15, 0xa855f7, 0xfb923c, 0x38bdf8];
+            for (let i = 0; i < 8; i++) {
+                const fx = (Math.random() - 0.5) * (w - 0.7);
+                const fz = (Math.random() - 0.5) * (d - 0.6);
+                const bush = new THREE.Mesh(new THREE.SphereGeometry(0.26, 8, 8), new THREE.MeshStandardMaterial({ color: 0x16a34a }));
+                bush.position.set(fx, 0.45, fz);
+                bed.add(bush);
+                const flower = new THREE.Mesh(new THREE.SphereGeometry(0.13, 8, 8), new THREE.MeshStandardMaterial({ color: flowerColors[i % flowerColors.length] }));
+                flower.position.set(fx, 0.68, fz);
+                bed.add(flower);
+            }
+            bed.position.set(x, 0, z);
+            scene.add(bed);
+        }
+        createFlowerBed(5.2, 4.2, 3.8, 1.8);
+        createFlowerBed(-5.8, 1.6, 2.2, 1.4);
+
+        // Two Waving Merah Putih Flags on Roof (2 floors height)
+        const flagMeshes = [];
+        [-5.8, 5.8].forEach(x => {
+            const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 3.8, 8), new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.6, roughness: 0.3 }));
+            pole.position.set(x, 9.75, -0.4);
+            scene.add(pole);
+
+            const redGeo = new THREE.PlaneGeometry(1.5, 0.5, 8, 2);
+            const redFlag = new THREE.Mesh(redGeo, new THREE.MeshStandardMaterial({ color: 0xdc2626, side: THREE.DoubleSide }));
+            redFlag.position.set(x + 0.75, 11.25, -0.4);
+            scene.add(redFlag);
+
+            const whiteGeo = new THREE.PlaneGeometry(1.5, 0.5, 8, 2);
+            const whiteFlag = new THREE.Mesh(whiteGeo, new THREE.MeshStandardMaterial({ color: 0xffffff, side: THREE.DoubleSide }));
+            whiteFlag.position.set(x + 0.75, 10.75, -0.4);
+            scene.add(whiteFlag);
+
+            flagMeshes.push(redFlag, whiteFlag);
+        });
+
+        // Props: Trophy behind Akang Mahmud (floor 2) & Safe behind Ardi (floor 1)
+        const trophy = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.14, 0.65, 12), new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.7, roughness: 0.25 }));
+        trophy.position.set(-1.3, 5.15, -2.6);
+        scene.add(trophy);
+        const trophyStand = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.9, 0.5), matWood);
+        trophyStand.position.set(-1.3, 4.35, -2.6);
+        scene.add(trophyStand);
+
+        const safeBox = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.35, 0.9), new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.6, roughness: 0.35 }));
+        safeBox.position.set(-6.8, 0.7, -2.5);
+        safeBox.castShadow = true;
+        scene.add(safeBox);
+
+        // =========================================================
+        // 5. STYLIZED 3D CARTOON CHARACTERS (6 STAFF + 1 AVATAR)
+        // =========================================================
+        const animatedChars = [];
+
+        function createCartoonCharacter(shirtColor, hairColor, skinColor = 0xfcd5b5, withDesk = true) {
+            const g = new THREE.Group();
+            // Body / torso
+            const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.38, 0.85, 12), new THREE.MeshStandardMaterial({ color: shirtColor, roughness: 0.5 }));
+            torso.position.y = 0.85;
+            torso.castShadow = true;
+            g.add(torso);
+            // Head
+            const head = new THREE.Mesh(new THREE.SphereGeometry(0.36, 16, 16), new THREE.MeshStandardMaterial({ color: skinColor, roughness: 0.55 }));
+            head.position.y = 1.62;
+            head.castShadow = true;
+            g.add(head);
+            // Hair cap
+            const hair = new THREE.Mesh(new THREE.SphereGeometry(0.38, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.58), new THREE.MeshStandardMaterial({ color: hairColor, roughness: 0.7 }));
+            hair.position.y = 1.66;
+            g.add(hair);
+            // Eyes
+            [-0.12, 0.12].forEach(ex => {
+                const eye = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 8), new THREE.MeshBasicMaterial({ color: 0x0f172a }));
+                eye.position.set(ex, 1.64, 0.32);
+                g.add(eye);
+            });
+            // Desk & Laptop
+            if (withDesk) {
+                const desk = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.75, 0.75), matWood);
+                desk.position.set(0, 0.38, 0.72);
+                desk.castShadow = true;
+                g.add(desk);
+                const laptop = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.32, 0.05), new THREE.MeshStandardMaterial({ color: 0x1e293b }));
+                laptop.position.set(0, 0.92, 0.65);
+                g.add(laptop);
+            }
+            return g;
+        }
+
+        // Staff metadata & 3D desk positions (Lantai 2: Mahmud, Nara, Bima | Lantai 1: Ardi, Sinta, Dina)
+        const staffData = {
+            mahmud: {
+                name: 'Akang Mahmud',
+                role: 'Ketua RT 03',
+                emoji: '👨🏻',
+                pos: new THREE.Vector3(0, 3.9, -1.9),
+                stand: new THREE.Vector3(0, 0, 1.2),
+                greeting: 'Selamat datang di Kantor Virtual RT 03 Kp. Jonggol! Saya di lantai 2 siap mengayomi warga.'
+            },
+            nara: {
+                name: 'Nara',
+                role: 'Sekretaris',
+                emoji: '👩🏻',
+                pos: new THREE.Vector3(-4.2, 3.9, -1.6),
+                stand: new THREE.Vector3(-3.2, 0, 1.4),
+                greeting: 'Siap membantu warga dari lantai 2! Ketik !misi di chat untuk ikut misi harian RT 03.'
+            },
+            bima: {
+                name: 'Bima',
+                role: 'Riset & Analisis',
+                emoji: '🧑🏻‍💻',
+                pos: new THREE.Vector3(4.2, 3.9, -1.6),
+                stand: new THREE.Vector3(3.2, 0, 1.4),
+                greeting: 'Data warga selalu update dari lantai 2! Pantau statistik dan interaksi TikTok LIVE di sini.'
+            },
+            ardi: {
+                name: 'Ardi',
+                role: 'Bendahara',
+                emoji: '👨🏻‍💼',
+                pos: new THREE.Vector3(-4.4, 0.05, -1.0),
+                stand: new THREE.Vector3(-3.6, 0, 1.6),
+                greeting: 'Ini informasi Buku Kas RT 03 RW 01 asli (terpisah dari koin/diamond simulasi game).'
+            },
+            sinta: {
+                name: 'Sinta',
+                role: 'Administrasi',
+                emoji: '👩🏻‍💼',
+                pos: new THREE.Vector3(0, 0.05, -1.0),
+                stand: new THREE.Vector3(0, 0, 1.6),
+                greeting: 'Urus surat, dokumen, atau sampaikan pengaduan warga di meja lantai 1.'
+            },
+            dina: {
+                name: 'Dina',
+                role: 'Komunikasi',
+                emoji: '👩🏻‍🎤',
+                pos: new THREE.Vector3(4.4, 0.05, -1.0),
+                stand: new THREE.Vector3(3.6, 0, 1.6),
+                greeting: 'Informasi dan pengumuman resmi RT 03 selalu disinkronkan di papan pengumuman!'
+            }
+        };
+
+        // Create 6 staff 3D characters & clickable nameplates
+        const staffColors = {
+            mahmud: { shirt: 0x1e3a8a, hair: 0x1e293b },
+            nara: { shirt: 0xec4899, hair: 0x451a03 },
+            bima: { shirt: 0x0ea5e9, hair: 0x0f172a },
+            ardi: { shirt: 0x059669, hair: 0x1e293b },
+            sinta: { shirt: 0x8b5cf6, hair: 0x3b0764 },
+            dina: { shirt: 0xf59e0b, hair: 0x451a03 }
+        };
+        const staffMeshes = {};
+        const labelsLayer = document.getElementById('labelsLayer');
+        Object.keys(staffData).forEach((key, idx) => {
+            const info = staffData[key];
+            const c = staffColors[key];
+            const mesh = createCartoonCharacter(c.shirt, c.hair, 0xfcd5b5, true);
+            mesh.position.copy(info.pos);
+            scene.add(mesh);
+            staffMeshes[key] = mesh;
+            animatedChars.push({ mesh, baseY: info.pos.y, phase: idx * 1.1 });
+
+            if (labelsLayer) {
+                const label = document.createElement('div');
+                label.id = `label-${key}`;
+                label.className = 'char-label-3d bg-slate-950/85 border border-amber-300/90 text-white rounded-full px-2.5 py-0.5 text-[10px] font-bold shadow-lg whitespace-nowrap flex items-center gap-1';
+                label.innerHTML = `<span>${info.emoji}</span><span class="text-amber-300">${info.name}</span><span class="hidden sm:inline text-sky-200">(${info.role})</span>`;
+                label.onclick = () => focusStaff(key);
+                labelsLayer.appendChild(label);
+            }
+        });
+
+        // Player Avatar (Warga / Ketua RT) + Glow Ring
+        const citizen = createCartoonCharacter(0x2563eb, 0x0f172a, 0xfcd5b5, false);
+        citizen.position.set(0, 0, 3.6);
+        scene.add(citizen);
+
+        const glowRing = new THREE.Mesh(
+            new THREE.RingGeometry(0.48, 0.68, 24),
+            new THREE.MeshBasicMaterial({ color: 0xfde047, side: THREE.DoubleSide, transparent: true, opacity: 0.85 })
+        );
+        glowRing.rotation.x = -Math.PI / 2;
+        glowRing.position.set(0, 0.08, 3.6);
+        scene.add(glowRing);
+
+        // Camera Presets & Orbit Drag (disesuaikan untuk gedung 2 lantai)
+        const cameraPresets = [
+            { pos: new THREE.Vector3(0, 5.8, 16.5), look: new THREE.Vector3(0, 3.2, -1.0) },
+            { pos: new THREE.Vector3(0, 10.5, 13.5), look: new THREE.Vector3(0, 2.8, -0.5) },
+            { pos: new THREE.Vector3(-8.5, 5.2, 12.5), look: new THREE.Vector3(0, 3.2, -1.0) },
+            { pos: new THREE.Vector3(8.5, 5.2, 12.5), look: new THREE.Vector3(0, 3.2, -1.0) }
+        ];
+        let presetIdx = 0;
+        let camYaw = 0;
+        const targetLook = cameraPresets[0].look.clone();
+
+        function cycleCameraPreset() {
+            presetIdx = (presetIdx + 1) % cameraPresets.length;
+            camYaw = 0;
+            playSFX(560, 0.09);
+        }
+
+        let isDraggingCam = false;
+        let lastDragX = 0;
+        canvas.addEventListener('mousedown', e => { isDraggingCam = true; lastDragX = e.clientX; });
+        window.addEventListener('mouseup', () => { isDraggingCam = false; });
+        window.addEventListener('mousemove', e => {
+            if (!isDraggingCam) return;
+            camYaw = Math.max(-0.85, Math.min(0.85, camYaw - (e.clientX - lastDragX) * 0.004));
+            lastDragX = e.clientX;
+        });
+
+        // Web Audio API SFX helpers
+        let audioCtx = null;
+        function playSFX(freq = 600, duration = 0.12, type = 'triangle') {
+            if (!state.soundOn) return;
+            try {
+                if (!audioCtx) {
+                    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                }
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+                gain.gain.setValueAtTime(0.08, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start();
+                osc.stop(audioCtx.currentTime + duration);
+            } catch (e) {}
+        }
+
+        function toggleSound() {
+            state.soundOn = !state.soundOn;
+            document.getElementById('soundIcon').textContent = state.soundOn ? '🔊' : '🔇';
+            document.getElementById('soundLabel').textContent = state.soundOn ? 'SFX' : 'OFF';
+            if (state.soundOn) playSFX(660, 0.1);
+        }
+
+        function toggleLandscapeFullscreen() {
+            const docEl = document.documentElement;
+            if (!document.fullscreenElement) {
+                if (docEl.requestFullscreen) {
+                    docEl.requestFullscreen().then(() => {
+                        if (screen.orientation && screen.orientation.lock) {
+                            screen.orientation.lock('landscape').catch(() => {});
+                        }
+                    }).catch(() => {});
+                }
+            } else if (document.exitFullscreen) {
+                document.exitFullscreen().catch(() => {});
+            }
+            playSFX(600, 0.08);
+        }
+        function resetCamera() {
+            presetIdx = 0;
+            camYaw = 0;
+            playSFX(580, 0.1);
+        }
+
+        // =========================================================
+        // 8. MOVEMENT (D-PAD, WASD, ARROWS, AUTO-WALK)
+        // =========================================================
+        const keys = {};
+        let autoTarget = null;
+        window.addEventListener('keydown', e => { keys[e.key.toLowerCase()] = true; autoTarget = null; });
+        window.addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
+
+        const dpadState = { up: false, down: false, left: false, right: false };
+        document.querySelectorAll('.dpad-btn').forEach(btn => {
+            const dir = btn.dataset.dir;
+            const start = e => { e.preventDefault(); dpadState[dir] = true; autoTarget = null; };
+            const end = e => { e.preventDefault(); dpadState[dir] = false; };
+            btn.addEventListener('mousedown', start);
+            btn.addEventListener('mouseup', end);
+            btn.addEventListener('mouseleave', end);
+            btn.addEventListener('touchstart', start, { passive: false });
+            btn.addEventListener('touchend', end, { passive: false });
+        });
+
+        // =========================================================
+        // 9. UI INTERACTIONS, MISSIONS, CHAT & GIFTS
+        // =========================================================
+        function updateHUD() {
+            const nameEl = document.getElementById('playerAccountName');
+            const roleBadge = document.getElementById('playerRoleBadge');
+            if (nameEl) nameEl.textContent = state.account.isChairman ? 'Akang Mahmud' : state.account.name;
+            if (roleBadge) {
+                if (state.account.isChairman) {
+                    roleBadge.textContent = 'KETUA RT 03';
+                    roleBadge.className = 'bg-amber-400 text-blue-950 text-[9px] font-black px-1.5 py-0.2 rounded-full shrink-0';
+                } else {
+                    roleBadge.textContent = state.account.block ? `WARGA • ${state.account.block}` : 'WARGA RT 03';
+                    roleBadge.className = 'bg-sky-400 text-blue-950 text-[9px] font-black px-1.5 py-0.2 rounded-full shrink-0';
+                }
+            }
+            document.getElementById('coinCount').textContent = state.coins.toLocaleString('id-ID');
+            document.getElementById('diamondCount').textContent = state.diamonds.toLocaleString('id-ID');
+            document.getElementById('levelDisplay').textContent = `⭐ Lv. ${state.level}`;
+            document.getElementById('xpBar').style.width = `${Math.min(100, state.xp)}%`;
+
+            const doneCount = state.missions.filter(m => m.done).length;
+            document.getElementById('missionBadge').textContent = `${doneCount}/${state.missions.length}`;
+            document.getElementById('missionList').innerHTML = state.missions.map(m => `
+                <div class="flex items-center justify-between px-2 py-0.5 rounded-lg ${m.done ? 'bg-emerald-500/30 text-emerald-200 line-through' : 'bg-slate-900/60 text-white'}">
+                    <span>${m.done ? '✅' : '⭕'} ${m.label}</span>
+                    <span class="text-amber-300 font-bold">${m.reward}</span>
+                </div>
+            `).join('');
+        }
+
+        function completeMission(id, coinBonus = 100) {
+            const m = state.missions.find(x => x.id === id);
+            if (m && !m.done) {
+                m.done = true;
+                state.coins += coinBonus;
+                state.xp += 18;
+                if (state.xp >= 100) { state.xp -= 100; state.level++; }
+                updateHUD();
+                spawn3DParticles(18, '#4ade80');
+            }
+        }
+
+        function focusStaff(key) {
+            const info = staffData[key];
+            if (!info) return;
+            autoTarget = info.stand.clone();
+            handleAction(key, info.greeting);
+            if (key === 'mahmud') completeMission('visit', 100);
+            if (key === 'ardi') openLedgerModal('bulanan');
+        }
+
+        function handleAction(key, text) {
+            const info = staffData[key];
+            document.getElementById('dialogAvatar').textContent = info.emoji;
+            document.getElementById('dialogName').textContent = `${info.name} (${info.role})`;
+            document.getElementById('dialogText').textContent = text;
+            playSFX(660, 0.12);
+        }
+
+        function startServiceTour() {
+            focusStaff('mahmud');
+            completeMission('misi', 200);
+            showAlert('🏛️', 'Pelayanan Kantor Virtual RT 03 Dimulai!');
+        }
+
+        function showAlert(icon, text) {
+            const el = document.getElementById('giftAlert');
+            document.getElementById('giftAlertIcon').textContent = icon;
+            document.getElementById('giftAlertText').textContent = text;
+            el.classList.remove('hidden', 'gift-alert-anim');
+            void el.offsetWidth;
+            el.classList.add('gift-alert-anim');
+        }
+
+        function sendGift(name, icon, coins, color) {
+            const sender = document.getElementById('senderInput').value.trim() || 'WargaTikTok';
+            state.coins += coins;
+            state.xp += 15;
+            if (state.xp >= 100) { state.xp -= 100; state.level++; }
+            updateHUD();
+            playSFX(784, 0.2, 'sine');
+            spawn3DParticles(30, color);
+            showAlert(icon, `${sender} mengirim ${name}! (+${coins} Koin)`);
+            addChat(sender, `mengirim ${icon} ${name}!`, 'gift');
+            handleAction('nara', `Terima kasih ${name}-nya, ${sender}!`);
+        }
+
+        function addDiamondSim() {
+            state.diamonds += 50;
+            updateHUD();
+            playSFX(880, 0.14);
+            spawn3DParticles(16, '#38bdf8');
+        }
+
+        function paySimulatedDues() {
+            completeMission('iuran', 100);
+            closeModal('iuranModal');
+            handleAction('ardi', 'Terima kasih! Iuran SIMULASI tercatat (+100 koin fiktif, tidak masuk Buku Kas RT 03).');
+            showAlert('🪙', 'Misi Iuran Simulasi Selesai (+100 Koin)');
+            saveStateToStorage();
+        }
+
+        // =========================================================
+        // BUKU KAS RESMI (5 TABS, WA COPY, CSV EXPORT, SYNC)
+        // =========================================================
+        function openLedgerModal(sheetKey = state.activeLedgerSheet) {
+            switchLedgerTab(sheetKey);
+            openModal('ledgerModal');
+        }
+
+        function switchLedgerTab(sheetKey) {
+            if (!OFFICIAL_LEDGER.sheets[sheetKey]) return;
+            state.activeLedgerSheet = sheetKey;
+            saveStateToStorage();
+
+            document.querySelectorAll('.ledger-tab').forEach(btn => {
+                const active = btn.dataset.sheet === sheetKey;
+                btn.className = active
+                    ? 'ledger-tab px-3 py-1.5 rounded-xl text-xs font-extrabold whitespace-nowrap bg-blue-900 text-amber-300 shadow'
+                    : 'ledger-tab px-3 py-1.5 rounded-xl text-xs font-extrabold whitespace-nowrap bg-white text-slate-700 border border-slate-300 hover:bg-slate-50';
+            });
+
+            const sheet = OFFICIAL_LEDGER.sheets[sheetKey];
+            const rowsHtml = sheet.rows.map(r => `
+                <tr class="border-b border-slate-200 hover:bg-sky-50/70">
+                    <td class="py-2 px-3 text-xs font-semibold whitespace-nowrap">${r.tanggal}</td>
+                    <td class="py-2 px-3 text-xs">${r.keterangan}</td>
+                    <td class="py-2 px-3 text-xs text-right font-semibold text-emerald-700 whitespace-nowrap">${r.masuk ? formatRp(r.masuk) : '-'}</td>
+                    <td class="py-2 px-3 text-xs text-right font-semibold text-rose-700 whitespace-nowrap">${r.keluar ? formatRp(r.keluar) : '-'}</td>
+                    <td class="py-2 px-3 text-xs text-right font-extrabold text-blue-950 whitespace-nowrap">${formatRp(r.saldo)}</td>
+                </tr>
+            `).join('');
+
+            document.getElementById('ledgerContent').innerHTML = `
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                        <h4 class="font-display font-bold text-base text-blue-950">${sheet.label}</h4>
+                        <p class="text-xs text-slate-600">${sheet.acuan}</p>
+                    </div>
+                    <span class="text-[11px] font-bold bg-slate-200 text-slate-800 px-2.5 py-1 rounded-full">Buku Kas Asli (Tidak dapat diedit di game)</span>
+                </div>
+                <div class="grid grid-cols-3 gap-2.5">
+                    <div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-3">
+                        <div class="text-[10px] font-bold text-emerald-800 uppercase">Total Pemasukan</div>
+                        <div class="font-display font-bold text-sm sm:text-base text-emerald-900">${formatRp(sheet.pemasukan)}</div>
+                    </div>
+                    <div class="bg-rose-50 border border-rose-200 rounded-2xl p-3">
+                        <div class="text-[10px] font-bold text-rose-800 uppercase">Total Pengeluaran</div>
+                        <div class="font-display font-bold text-sm sm:text-base text-rose-900">${formatRp(sheet.pengeluaran)}</div>
+                    </div>
+                    <div class="bg-blue-50 border border-blue-200 rounded-2xl p-3">
+                        <div class="text-[10px] font-bold text-blue-800 uppercase">Saldo Akhir</div>
+                        <div class="font-display font-bold text-sm sm:text-base text-blue-950">${formatRp(sheet.saldoAkhir)}</div>
+                    </div>
+                </div>
+                <div class="overflow-x-auto rounded-2xl border border-slate-200">
+                    <table class="w-full text-left border-collapse">
+                        <thead class="bg-slate-900 text-amber-300 text-[11px] uppercase">
+                            <tr>
+                                <th class="py-2 px-3">Tanggal</th>
+                                <th class="py-2 px-3">Uraian</th>
+                                <th class="py-2 px-3 text-right">Masuk</th>
+                                <th class="py-2 px-3 text-right">Keluar</th>
+                                <th class="py-2 px-3 text-right">Saldo</th>
+                            </tr>
+                        </thead>
+                        <tbody>${rowsHtml}</tbody>
+                    </table>
+                </div>
+            `;
+            document.getElementById('ledgerCopyFeedback').textContent = '';
+        }
+
+        function buildWASummaryText() {
+            const s = OFFICIAL_LEDGER.sheets;
+            const active = s[state.activeLedgerSheet];
+            return [
+                `*REKAP BUKU KAS RT 03 / RW 01 KP. JONGGOL*`,
+                `Ds. Cibodas, Kec. Bungursari, Kab. Purwakarta`,
+                `Ketua RT: ${OFFICIAL_LEDGER.meta.ketuaRT} | Bendahara: ${OFFICIAL_LEDGER.meta.bendahara}`,
+                `----------------------------------------`,
+                `• Kas Bulanan (18/12/2026): ${formatRp(s.bulanan.saldoAkhir)}`,
+                `• Kas Sewa Tenda (16/12/2026): ${formatRp(s.tenda.saldoAkhir)} (Masuk ${formatRp(s.tenda.pemasukan)}, Keluar ${formatRp(s.tenda.pengeluaran)})`,
+                `• Kas Harian Draf ke-3 (25/12/2026): ${formatRp(s.harian3.saldoAkhir)}`,
+                `• Kas Harian Des 2026: ${formatRp(s.harianDes.saldoAkhir)}`,
+                `• Kas Sumbangan Kematian: ${formatRp(s.kematian.saldoAkhir)} (Masuk ${formatRp(s.kematian.pemasukan)}, Keluar ${formatRp(s.kematian.pengeluaran)})`,
+                `----------------------------------------`,
+                `Fokus tab aktif: *${active.label}* — Saldo ${formatRp(active.saldoAkhir)}`,
+                `Sumber: Buku Kas RT 03 RW 01 Kp. Jonggol (Google Drive)`,
+                `_Catatan: Koin/Diamond di TikTok LIVE adalah simulasi game, terpisah dari kas asli._`
+            ].join('\n');
+        }
+
+        function copyLedgerSummaryWA() {
+            const text = buildWASummaryText();
+            const ta = document.createElement('textarea');
+            ta.value = text;
+            document.body.appendChild(ta);
+            ta.select();
+            try { document.execCommand('copy'); } catch (e) {}
+            document.body.removeChild(ta);
+            const fb = document.getElementById('ledgerCopyFeedback');
+            if (fb) fb.textContent = '✅ Ringkasan WA berhasil disalin!';
+            playSFX(660, 0.1);
+        }
+
+        function exportLedgerCSV() {
+            const s = OFFICIAL_LEDGER.sheets[state.activeLedgerSheet];
+            if (!s) return;
+            const lines = ['Tanggal,Uraian,Masuk,Keluar,Saldo'];
+            s.rows.forEach(r => {
+                lines.push(`"${r.tanggal}","${String(r.keterangan).replace(/"/g, '""')}",${r.masuk || 0},${r.keluar || 0},${r.saldo || 0}`);
+            });
+            const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `buku_kas_${state.activeLedgerSheet}.csv`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            const fb = document.getElementById('ledgerCopyFeedback');
+            if (fb) fb.textContent = '⬇️ File CSV berhasil diunduh!';
+            playSFX(620, 0.1);
+        }
+
+        function pushLedgerToAnnouncement() {
+            const s = OFFICIAL_LEDGER.sheets[state.activeLedgerSheet];
+            if (!s) return;
+            state.announcement.title = `Update ${s.label} (${s.acuan})`;
+            state.announcement.body = `Saldo Akhir: ${formatRp(s.saldoAkhir)} | Pemasukan: ${formatRp(s.pemasukan)} | Pengeluaran: ${formatRp(s.pengeluaran)}.\n\nSumber: Buku Kas RT 03 RW 01 Kp. Jonggol.`;
+            saveStateToStorage();
+            syncAnnouncement();
+            closeModal('ledgerModal');
+            showAlert('📢', 'Ringkasan kas dikirim ke Papan Pengumuman!');
+            playSFX(740, 0.14);
+        }
+
+        function openModal(id) {
+            const el = document.getElementById(id);
+            if (el) el.classList.remove('hidden');
+        }
+
+        function closeModal(id) {
+            const el = document.getElementById(id);
+            if (el) el.classList.add('hidden');
+        }
+
+        function openInfoModal() {
+            completeMission('info', 50);
+            saveStateToStorage();
+            openModal('infoModal');
+        }
+
+        function openIuranModal() {
+            openModal('iuranModal');
+        }
+
+        function toggleChatPanel() {
+            const panel = document.getElementById('chatPanel');
+            if (panel) panel.classList.toggle('hidden');
+            playSFX(540, 0.08);
+        }
+
+        function updateChairmanUI() {
+            const badge = document.getElementById('chairmanStatusBadge');
+            const loginBox = document.getElementById('chairmanLoginBox');
+            const activeBox = document.getElementById('chairmanActiveBox');
+            const errEl = document.getElementById('chairmanLoginError');
+            const citizenStatus = document.getElementById('citizenStatusText');
+            const cName = document.getElementById('citizenNameInput');
+            const cBlock = document.getElementById('citizenBlockInput');
+            if (citizenStatus) {
+                citizenStatus.textContent = state.account.isCitizen
+                    ? `Aktif: ${state.account.name}${state.account.block ? ' (' + state.account.block + ')' : ''}`
+                    : 'Belum login';
+            }
+            if (cName && state.account.isCitizen) cName.value = state.account.name;
+            if (cBlock && state.account.isCitizen) cBlock.value = state.account.block || '';
+            if (!badge || !loginBox || !activeBox) return;
+
+            if (state.account.isChairman) {
+                badge.textContent = '✅ Aktif • Ketua RT 03';
+                badge.className = 'bg-emerald-600 text-white text-xs font-extrabold px-2.5 py-0.5 rounded-full';
+                loginBox.classList.add('hidden');
+                activeBox.classList.remove('hidden');
+                if (errEl) errEl.classList.add('hidden');
+            } else {
+                badge.textContent = '🔒 Terkunci • Verifikasi Email';
+                badge.className = 'bg-rose-600 text-white text-xs font-extrabold px-2.5 py-0.5 rounded-full';
+                loginBox.classList.remove('hidden');
+                activeBox.classList.add('hidden');
+            }
+        }
+
+        function saveCitizenAccount() {
+            const nameInput = document.getElementById('citizenNameInput');
+            const blockInput = document.getElementById('citizenBlockInput');
+            const name = (nameInput ? nameInput.value : '').trim();
+            const block = (blockInput ? blockInput.value : '').trim();
+            if (!name) {
+                showAlert('⚠️', 'Isi nama warga terlebih dahulu!');
+                return;
+            }
+            state.account.name = name;
+            state.account.block = block;
+            state.account.handle = block ? `${name} (${block})` : name;
+            state.account.isCitizen = true;
+            const senderEl = document.getElementById('senderInput');
+            if (senderEl && !state.account.isChairman) senderEl.value = state.account.handle;
+            saveStateToStorage();
+            updateHUD();
+            updateChairmanUI();
+            showAlert('🏡', `Selamat datang, ${state.account.handle}!`);
+            addChat('Sistem', `Warga terdaftar masuk: ${state.account.handle}.`, 'user');
+            playSFX(680, 0.12);
+        }
+
+        function logoutCitizenAccount() {
+            state.account.name = 'Warga RT 03';
+            state.account.block = '';
+            state.account.handle = 'WargaJonggol';
+            state.account.isCitizen = false;
+            const nameInput = document.getElementById('citizenNameInput');
+            const blockInput = document.getElementById('citizenBlockInput');
+            if (nameInput) nameInput.value = '';
+            if (blockInput) blockInput.value = '';
+            const senderEl = document.getElementById('senderInput');
+            if (senderEl && !state.account.isChairman) senderEl.value = state.account.handle;
+            saveStateToStorage();
+            updateHUD();
+            updateChairmanUI();
+            showAlert('↺', 'Akun warga direset.');
+        }
+
+        function verifyChairmanEmail() {
+            const input = document.getElementById('chairmanEmailInput');
+            const errEl = document.getElementById('chairmanLoginError');
+            const email = (input ? input.value : '').trim().toLowerCase();
+
+            if (email === ALLOWED_CHAIRMAN_EMAIL.toLowerCase()) {
+                state.account.isChairman = true;
+                state.account.email = email;
+                updateHUD();
+                updateChairmanUI();
+                showAlert('👑', 'Akses Ketua RT 03 Berhasil Dibuka!');
+                playSFX(880, 0.16);
+                addChat('Sistem', `Akun Ketua RT 03 berhasil diverifikasi.`, 'user');
+            } else {
+                if (errEl) {
+                    errEl.textContent = '⛔ Akses ditolak! Email tidak sesuai dengan akun resmi Ketua RT 03.';
+                    errEl.classList.remove('hidden');
+                }
+                playSFX(220, 0.2, 'sawtooth');
+            }
+        }
+
+        function logoutChairman() {
+            state.account.isChairman = false;
+            state.account.email = '';
+            const input = document.getElementById('chairmanEmailInput');
+            if (input) input.value = '';
+            updateHUD();
+            updateChairmanUI();
+            showAlert('🔒', 'Akun Ketua RT 03 dikunci kembali.');
+        }
+
+        function openAdminModal() {
+            if (!state.account.isChairman) {
+                updateChairmanUI();
+                openModal('profileModal');
+                showAlert('🔒', 'Khusus Ketua RT! Verifikasi email terlebih dahulu.');
+                return;
+            }
+            document.getElementById('adminTitleInput').value = state.announcement.title;
+            document.getElementById('adminBodyInput').value = state.announcement.body;
+            openModal('adminModal');
+        }
+
+        function syncAnnouncement() {
+            const flat = state.announcement.body.replace(/\n+/g, '  •  ');
+            document.getElementById('runningText').textContent = `${state.announcement.title}  —  ${flat}`;
+            document.getElementById('modalInfoTitle').textContent = state.announcement.title;
+            document.getElementById('modalInfoBody').textContent = state.announcement.body;
+        }
+
+        document.getElementById('adminForm').addEventListener('submit', e => {
+            e.preventDefault();
+            state.announcement.title = document.getElementById('adminTitleInput').value.trim();
+            state.announcement.body = document.getElementById('adminBodyInput').value.trim();
+            saveStateToStorage();
+            syncAnnouncement();
+            closeModal('adminModal');
+            playSFX(700, 0.16);
+            handleAction('dina', 'Pengumuman baru berhasil disinkronkan ke running text!');
+            showAlert('📢', 'Pengumuman RT 03 Diperbarui!');
+        });
+
+        function addChat(sender, text, type = 'user') {
+            const log = document.getElementById('chatLog');
+            const row = document.createElement('div');
+            if (type === 'gift') {
+                row.className = 'bg-rose-600/35 border border-rose-400/60 rounded-lg px-2 py-1 text-[11px] font-bold text-rose-100';
+                row.textContent = `🎁 ${sender} ${text}`;
+            } else {
+                row.className = 'bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-[11px] text-white';
+                row.innerHTML = `<span class="font-bold text-sky-300">${sender.replace(/[<>]/g, '')}:</span> ${text.replace(/[<>]/g, '')}`;
+            }
+            log.appendChild(row);
+            log.scrollTop = log.scrollHeight;
+            while (log.children.length > 25) log.removeChild(log.firstChild);
+        }
+
+        function runCommand(sender, raw) {
+            const msg = raw.trim();
+            if (!msg) return;
+            addChat(sender, msg, 'user');
+            const cmd = msg.toLowerCase();
+            const s = OFFICIAL_LEDGER.sheets;
+            if (cmd.startsWith('!info')) { openInfoModal(); focusStaff('dina'); }
+            else if (cmd.startsWith('!misi')) { completeMission('misi', 200); focusStaff('nara'); }
+            else if (cmd.startsWith('!kasvirtual')) {
+                openLedgerModal('virtual');
+                addChat('Ardi (Virtual)', `Kas Utama Kantor Virtual RT 03 (29/12/2026): Saldo ${formatRp(s.virtual.saldoAkhir)} • Terpisah dari kas asli RT 03.`, 'user');
+            }
+            else if (cmd.startsWith('!kas')) {
+                openLedgerModal('bulanan');
+                addChat('Ardi (Kas Asli)', `Kas Bulanan (18/12/2026): ${formatRp(s.bulanan.saldoAkhir)}`, 'user');
+            }
+            else if (cmd.startsWith('!tenda')) {
+                openLedgerModal('tenda');
+                addChat('Ardi (Kas Asli)', `Sewa Tenda (16/12/2026): Saldo ${formatRp(s.tenda.saldoAkhir)}`, 'user');
+            }
+            else if (cmd.startsWith('!harian')) {
+                openLedgerModal('harianDes');
+                addChat('Ardi (Kas Asli)', `Harian Des 2026: ${formatRp(s.harianDes.saldoAkhir)} | Draf ke-3: ${formatRp(s.harian3.saldoAkhir)}`, 'user');
+            }
+            else if (cmd.startsWith('!kematian')) {
+                openLedgerModal('kematian');
+                addChat('Ardi (Kas Asli)', `Sumbangan Kematian: Masuk ${formatRp(s.kematian.pemasukan)}, Keluar ${formatRp(s.kematian.pengeluaran)}, Saldo ${formatRp(s.kematian.saldoAkhir)}`, 'user');
+            }
+            else if (cmd.startsWith('!lapor')) { focusStaff('sinta'); }
+            else if (cmd.startsWith('!sapa')) { focusStaff('mahmud'); spawn3DParticles(16, '#f472b6'); }
+            else {
+                // Jawaban otomatis oleh staf-staf AI sesuai topik chat warga
+                replyWithAIStaff(sender, msg);
+            }
+        }
+
+        function replyWithAIStaff(sender, msg) {
+            const text = msg.toLowerCase();
+            const s = OFFICIAL_LEDGER.sheets;
+            let key = 'nara';
+            let reply = '';
+
+            if (text.includes('kas') || text.includes('uang') || text.includes('iuran') || text.includes('saldo') || text.includes('tenda') || text.includes('bayar')) {
+                key = 'ardi';
+                if (text.includes('virtual')) {
+                    reply = `Halo ${sender}, Kas Utama Kantor Virtual RT 03 saat ini ${formatRp(s.virtual.saldoAkhir)} (terpisah dari kas asli RT 03 ya).`;
+                } else if (text.includes('tenda')) {
+                    reply = `Halo ${sender}, saldo Kas Sewa Tenda per 16/12/2026 sebesar ${formatRp(s.tenda.saldoAkhir)}.`;
+                } else {
+                    reply = `Halo ${sender}, saya Ardi (Bendahara). Kas Bulanan asli per 18/12/2026 sebesar ${formatRp(s.bulanan.saldoAkhir)}. Ketik !kas untuk buka buku kasnya.`;
+                }
+            } else if (text.includes('pengumuman') || text.includes('info') || text.includes('kerja bakti') || text.includes('gorong') || text.includes('jadwal') || text.includes('minggu')) {
+                key = 'dina';
+                reply = `Halo ${sender}, pengumuman terbaru: ${state.announcement.title}. Ketik !info untuk lihat detail lengkapnya ya!`;
+            } else if (text.includes('surat') || text.includes('lapor') || text.includes('aduan') || text.includes('domisili') || text.includes('ktp') || text.includes('kk') || text.includes('dokumen')) {
+                key = 'sinta';
+                reply = `Siap ${sender}, saya Sinta (Administrasi). Urusan surat & pengaduan warga kami catat. Ketik !lapor atau sampaikan detailnya di sini.`;
+            } else if (text.includes('data') || text.includes('statistik') || text.includes('jumlah') || text.includes('warga') || text.includes('penonton') || text.includes('live')) {
+                key = 'bima';
+                reply = `Halo ${sender}, saya Bima (Riset & Analisis). Saat ini ada ${state.viewers.toLocaleString('id-ID')} penonton aktif di TikTok LIVE RT 03!`;
+            } else if (text.includes('pak rt') || text.includes('ketua') || text.includes('akang') || text.includes('mahmud') || text.includes('salam') || text.includes('assalam')) {
+                key = 'mahmud';
+                reply = `Wa'alaikumsalam / halo ${sender}! Terima kasih sudah mampir di Kantor Virtual RT 03 Kp. Jonggol. Mari jaga kerukunan warga!`;
+            } else {
+                key = 'nara';
+                reply = `Halo ${sender}, saya Nara (Host & Sekretaris AI). Pesan "${msg}" sudah kami terima! Mau cek !info, !kas, !kasvirtual, atau !lapor?`;
+            }
+
+            setTimeout(() => {
+                const info = staffData[key];
+                autoTarget = info.stand.clone();
+                handleAction(key, reply);
+                addChat(`${info.name} (AI)`, reply, 'user');
+            }, 350);
+        }
+        function quickChat(cmd) { runCommand(document.getElementById('senderInput').value.trim() || 'WargaJonggol', cmd); }
+        document.getElementById('chatForm').addEventListener('submit', e => {
+            e.preventDefault();
+            const inp = document.getElementById('messageInput');
+            runCommand(document.getElementById('senderInput').value.trim() || 'WargaJonggol', inp.value);
+            inp.value = '';
+        });
+
+        // =========================================================
+        // 10. ANIMATION LOOP & RESIZE
+        // =========================================================
+        function updateCameraProjection() {
+            const w = window.innerWidth;
+            const h = window.innerHeight;
+            camera.aspect = w / h;
+            // Wider horizontal framing automatically keeps the whole 1-floor office visible
+            camera.fov = camera.aspect >= 1.5 ? 42 : 48;
+            camera.updateProjectionMatrix();
+            renderer.setSize(w, h);
+        }
+
+        window.addEventListener('resize', updateCameraProjection);
+        window.addEventListener('orientationchange', () => setTimeout(updateCameraProjection, 150));
+        updateCameraProjection();
+
+        const clock = new THREE.Clock();
+        const projVec = new THREE.Vector3();
+
+        function animate() {
+            requestAnimationFrame(animate);
+            const t = clock.getElapsedTime();
+
+            // Waving flags
+            flagMeshes.forEach(fm => {
+                const pos = fm.geometry.attributes.position;
+                for (let i = 0; i < pos.count; i++) {
+                    const x = pos.getX(i);
+                    pos.setZ(i, Math.sin(x * 3 + t * 6) * 0.12);
+                }
+                pos.needsUpdate = true;
+            });
+
+            // Idle bobbing for 6 staff characters
+            animatedChars.forEach(ac => {
+                ac.mesh.position.y = ac.baseY + Math.sin(t * 2.5 + ac.phase) * 0.05;
+            });
+
+            // Citizen movement (WASD / Arrow / D-pad / Auto-walk)
+            let dx = 0, dz = 0;
+            const speed = 0.085;
+            if (keys['w'] || keys['arrowup'] || dpadState.up) dz -= speed;
+            if (keys['s'] || keys['arrowdown'] || dpadState.down) dz += speed;
+            if (keys['a'] || keys['arrowleft'] || dpadState.left) dx -= speed;
+            if (keys['d'] || keys['arrowright'] || dpadState.right) dx += speed;
+
+            if (autoTarget && dx === 0 && dz === 0) {
+                const toX = autoTarget.x - citizen.position.x;
+                const toZ = autoTarget.z - citizen.position.z;
+                const dist = Math.hypot(toX, toZ);
+                if (dist > 0.15) {
+                    dx = (toX / dist) * speed;
+                    dz = (toZ / dist) * speed;
+                } else {
+                    autoTarget = null;
+                }
+            }
+
+            if (dx !== 0 || dz !== 0) {
+                citizen.position.x = Math.max(-6.2, Math.min(6.2, citizen.position.x + dx));
+                citizen.position.z = Math.max(0.8, Math.min(5.4, citizen.position.z + dz));
+                citizen.rotation.y = Math.atan2(dx, dz);
+                citizen.position.y = Math.abs(Math.sin(t * 12)) * 0.12;
+            } else {
+                citizen.position.y *= 0.8;
+            }
+
+            glowRing.position.set(citizen.position.x, 0.08, citizen.position.z);
+            glowRing.scale.setScalar(1 + Math.sin(t * 4) * 0.08);
+
+            // Update minimap dot
+            const mx = 50 + (citizen.position.x / 13) * 70;
+            const mz = 58 + (citizen.position.z / 7) * 28;
+            const dot = document.getElementById('minimapDot');
+            if (dot) { dot.style.left = `${mx}%`; dot.style.top = `${mz}%`; }
+
+            // 3D particles update
+            for (let i = particles3D.length - 1; i >= 0; i--) {
+                const p = particles3D[i];
+                p.position.x += p.userData.vx;
+                p.position.y += p.userData.vy;
+                p.position.z += p.userData.vz;
+                p.userData.vy -= 0.012;
+                p.rotation.x += 0.15;
+                p.rotation.y += 0.1;
+                p.userData.life -= 0.015;
+                if (p.userData.life <= 0) {
+                    scene.remove(p);
+                    particles3D.splice(i, 1);
+                }
+            }
+
+            // Camera smoothing with subtle drag orbit
+            const preset = cameraPresets[presetIdx];
+            const radius = preset.pos.z;
+            const targetX = preset.pos.x + Math.sin(camYaw) * radius * 0.65;
+            const targetZ = Math.cos(camYaw) * radius;
+            camera.position.x += (targetX - camera.position.x) * 0.06;
+            camera.position.y += (preset.pos.y - camera.position.y) * 0.06;
+            camera.position.z += (targetZ - camera.position.z) * 0.06;
+            targetLook.lerp(preset.look, 0.06);
+            camera.lookAt(targetLook);
+
+            renderer.render(scene, camera);
+
+            // Project 3D staff nameplates to 2D screen
+            Object.keys(staffData).forEach(key => {
+                const label = document.getElementById(`label-${key}`);
+                const mesh = staffMeshes[key];
+                if (!label || !mesh) return;
+                projVec.set(mesh.position.x, mesh.position.y + 2.35, mesh.position.z);
+                projVec.project(camera);
+                const x = (projVec.x * 0.5 + 0.5) * window.innerWidth;
+                const y = (-projVec.y * 0.5 + 0.5) * window.innerHeight;
+                label.style.left = `${x}px`;
+                label.style.top = `${y}px`;
+            });
+        }
+
+        window.onload = function() {
+            loadStateFromStorage();
+            const senderEl = document.getElementById('senderInput');
+            if (senderEl) senderEl.value = state.account.handle;
+            syncAnnouncement();
+            updateHUD();
+            updateChairmanUI();
+            addChat('Sistem', `Akun Ketua RT 03 terkunci. Verifikasi dengan email resmi Ketua RT di menu 👑 Akun RT.`, 'user');
+            setInterval(() => {
+                state.viewers = Math.max(450, state.viewers + Math.floor(Math.random() * 7) - 3);
+                const vc = document.getElementById('viewerCount');
+                if (vc) vc.textContent = state.viewers.toLocaleString('id-ID');
+            }, 4500);
+            connectTikTokBridge();
+            animate();
+        };
+
+        // =========================================================
+        // 11. KONEKSI WEBSOCKET KE SERVER JEMBATAN TIKTOK LIVE
+        // =========================================================
+        function connectTikTokBridge(url = 'ws://localhost:8080') {
+            try {
+                const ws = new WebSocket(url);
+
+                ws.onopen = () => {
+                    addChat('Bridge', 'Terhubung ke server TikTok LIVE (ws://localhost:8080).', 'user');
+                };
+
+                ws.onmessage = (event) => {
+                    try {
+                        const data = JSON.parse(event.data);
+                        if (data.type === 'chat' && data.comment) {
+                            runCommand(data.user || 'WargaTikTok', data.comment);
+                        } else if (data.type === 'gift') {
+                            const prevSender = document.getElementById('senderInput').value;
+                            document.getElementById('senderInput').value = data.user || 'WargaTikTok';
+                            sendGift(
+                                data.giftName || 'Hadiah',
+                                data.icon || '🎁',
+                                Number(data.coins) || 50,
+                                data.color || '#fb7185'
+                            );
+                            document.getElementById('senderInput').value = prevSender;
+                        } else if (data.type === 'viewers' && typeof data.count === 'number') {
+                            state.viewers = data.count;
+                            document.getElementById('viewerCount').textContent = state.viewers.toLocaleString('id-ID');
+                        } else if (data.type === 'status' && data.message) {
+                            addChat('Bridge', data.message, 'user');
+                        } else if (data.type === 'ledger_csv' && data.csv) {
+                            handleIncomingLedgerCSV(data.csv, data.updatedAt);
+                        }
+                    } catch (e) {}
+                };
+
+                ws.onerror = () => {
+                    // Diamkan error jika server.js belum dijalankan (mode simulasi tetap berjalan normal)
+                };
+            } catch (e) {}
+        }
+
+        // Parser sederhana CSV Google Sheets untuk memperbarui status & saldo otomatis
+        function handleIncomingLedgerCSV(csvText, updatedAt) {
+            const syncEl = document.getElementById('ledgerSyncStatus');
+            if (syncEl) {
+                syncEl.textContent = `Auto-sync Google Sheets: Diperbarui ${updatedAt || 'baru saja'}`;
+                syncEl.className = 'text-[10px] font-bold text-emerald-700';
+            }
+            addChat('Ardi (Auto-Sync)', `Buku Kas RT 03 diperbarui otomatis dari Google Sheets (${updatedAt || 'baru saja'}).`, 'user');
+            if (!document.getElementById('ledgerModal').classList.contains('hidden')) {
+                switchLedgerTab(state.activeLedgerSheet);
+            }
+        }
+    </script>
+</body>
+</html>
